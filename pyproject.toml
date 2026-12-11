@@ -32,7 +32,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-viz = ["compas_viewer"]
+viz = ["compas_viewer>=3,<4"]
 
 [dependency-groups]
 test = [
@@ -74,9 +74,6 @@ Repository = "https://github.com/compas-dev/compas_gmsh"
 Changelog = "https://github.com/compas-dev/compas_gmsh/blob/main/CHANGELOG.md"
 Issues = "https://github.com/compas-dev/compas_gmsh/issues"
 Forum = "https://forum.compas-framework.org/"
-
-[tool.uv.sources]
-compas = { git = "https://github.com/compas-dev/compas.git", rev = "3c1a2e8e0e5c4c14292ecf4bb38c82e5b977273e" }
 
 # ============================================================================
 # setuptools config

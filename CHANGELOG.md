@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Updated local development to use a committed uv lock and thin Invoke task aliases.
 * Updated the documentation to use strict, offline MkDocs builds and Markdown/NumPy docstrings.
 * Updated the verified macOS ARM64 CI target to the supported macOS 15 runner.
+* Updated CI and release workflows to use COMPAS Actions v2 and published COMPAS 3 dependencies.
+* Added a release PR workflow and PyPI trusted publishing for verified distributions.
 
 ### Removed
 
