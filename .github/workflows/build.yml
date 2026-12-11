@@ -2,24 +2,164 @@ name: build
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  Build:
+  quality:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-        python: ["3.10", "3.11", "3.12"]
-
+        os: [ubuntu-24.04, macos-15, windows-2022]
+        python: ["3.12", "3.14"]
     steps:
-      - uses: compas-dev/compas-actions.build@v4
+      - uses: actions/checkout@v7.0.1
         with:
-          invoke_lint: true
-          invoke_test: true
-          python: ${{ matrix.python }}
+          persist-credentials: false
+      - name: Install Linux Gmsh loader dependency
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+        with:
+          python-version: ${{ matrix.python }}
+          dependency-groups: dev
+      - name: Record runtime platform
+        run: uv run python -c "import platform; print(platform.platform(), platform.machine())"
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run pytest
+      - name: Run headless documentation examples
+        run: |
+          uv run python docs/examples/plate.py
+          uv run python docs/examples/tets.py
+          uv run python docs/examples/remeshing.py
+
+  minimum-runtime:
+    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux Gmsh loader dependency
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+        with:
+          python-version: "3.12"
+      - name: Create isolated minimum-dependency environment
+        run: uv venv --python 3.12 "${{ runner.temp }}/minimum-env"
+      - name: Install declared lower bounds
+        run: >-
+          uv pip install --python "${{ runner.temp }}/minimum-env"
+          "compas==3.0.0"
+          "gmsh==4.13.1"
+          "numpy==1.26.0"
+          "pytest>=8"
+      - name: Install wrapper without changing minimum dependency resolution
+        run: uv pip install --python "${{ runner.temp }}/minimum-env" --no-deps .
+      - name: Record minimum runtime platform and versions
+        run: >-
+          uv run --python "${{ runner.temp }}/minimum-env" --no-project --no-sync python -c
+          "import compas, gmsh, numpy, platform;
+          print(platform.platform(), platform.machine(), compas.__version__, gmsh.__version__, numpy.__version__)"
+      - run: uv run --python "${{ runner.temp }}/minimum-env" --no-project --no-sync python -m pytest
+
+  occ-integration:
+    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: compas-dev/compas-actions/ci@v2.0.1
+        with:
+          python-version: "3.12"
+          management-tool: conda
+          conda-environment: compas-gmsh-occ
+          environment-file: .github/environment-occ.yml
+          invoke-tasks: ""
+          submodules: "false"
+      - name: Install Linux Gmsh loader dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - name: Synchronize locked wrapper dependencies
+        shell: bash -el {0}
+        run: VIRTUAL_ENV="$CONDA_PREFIX" uv sync --active --inexact --locked --group test
+      - name: Install COMPAS OCC 1.6.0
+        shell: bash -el {0}
+        run: >-
+          uv pip install --python "$CONDA_PREFIX/bin/python" --no-deps
+          "compas_occ @ git+https://github.com/compas-dev/compas_occ.git@v1.6.0"
+      - name: Verify BRep STEP exchange
+        shell: bash -el {0}
+        run: VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync python docs/examples/brep_cleanup.py
+
+  distributions:
+    needs: [quality, minimum-runtime, occ-integration]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux Gmsh loader dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+        with:
+          python-version: "3.12"
+          dependency-groups: dev
+      - name: Build distributions outside the checkout
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/source" "${RUNNER_TEMP}/dist"
+          git archive HEAD | tar -xf - -C "${RUNNER_TEMP}/source"
+          uv build --out-dir "${RUNNER_TEMP}/dist" "${RUNNER_TEMP}/source"
+      - name: Verify and install the exact wheel
+        shell: bash
+        run: |
+          uv run python .github/verify_distributions.py "${RUNNER_TEMP}/dist"
+          uv run twine check --strict "${RUNNER_TEMP}"/dist/*
+          uv venv --python 3.12 "${RUNNER_TEMP}/wheel-env"
+          uv pip install --python "${RUNNER_TEMP}/wheel-env/bin/python" \
+            "${RUNNER_TEMP}"/dist/*.whl \
+            "pyright==1.1.414"
+          cp .github/installed_runtime_consumer.py "${RUNNER_TEMP}/installed_runtime_consumer.py"
+          cp .github/installed_typing_consumer.py "${RUNNER_TEMP}/installed_typing_consumer.py"
+          cp .github/installed_pyrightconfig.json "${RUNNER_TEMP}/pyrightconfig.json"
+          cd "${RUNNER_TEMP}"
+          "${RUNNER_TEMP}/wheel-env/bin/python" installed_runtime_consumer.py
+          export PYTHONPATH="${RUNNER_TEMP}/wheel-env/lib/python3.12/site-packages"
+          "${RUNNER_TEMP}/wheel-env/bin/python" -m pyright --project pyrightconfig.json installed_typing_consumer.py
+          "${RUNNER_TEMP}/wheel-env/bin/python" -m pyright --project pyrightconfig.json --verifytypes compas_gmsh --ignoreexternal
+      - name: Install and exercise the exact source distribution
+        shell: bash
+        run: |
+          uv venv --python 3.12 "${RUNNER_TEMP}/sdist-env"
+          uv pip install --python "${RUNNER_TEMP}/sdist-env/bin/python" "${RUNNER_TEMP}"/dist/*.tar.gz
+          cd "${RUNNER_TEMP}"
+          "${RUNNER_TEMP}/sdist-env/bin/python" installed_runtime_consumer.py
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: verified-python-package-distributions
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
