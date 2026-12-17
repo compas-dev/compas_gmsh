@@ -2,18 +2,30 @@
 
 """Strict typing consumer for the installed wheel."""
 
+from collections.abc import Mapping
+from pathlib import Path
+from typing import assert_type
+
 import numpy as np
 import numpy.typing as npt
 
 from compas.datastructures import Mesh
-from compas_gmsh.models import Model
+from compas.geometry import Polygon
+from compas_gmsh import ElementBlock
+from compas_gmsh import MeshResult
+from compas_gmsh import MeshSet
+from compas_gmsh import mesh_surface
+from compas_gmsh import mesh_volume
 
 
-def consume(model: Model) -> None:
+def consume(plate: Polygon, step: Path) -> None:
     """Consume representative public return types without source access."""
-    points: list[int] = model.points
-    vertices: dict[int, npt.NDArray[np.float64]] = model.mesh_node_xyz()
-    mesh: Mesh = model.mesh_to_compas()
-    model.generate_mesh(2)
-    model.destroy()
-    print(points, vertices, mesh)
+    surface = assert_type(mesh_surface(plate), MeshResult)
+    assert_type(surface.to_mesh(), Mesh)
+    assert_type(surface.nodes, npt.NDArray[np.float64])
+    assert_type(surface.node_tags, npt.NDArray[np.uint64])
+    volume = assert_type(mesh_volume(step), MeshResult)
+    assert_type(volume.element_blocks, tuple[ElementBlock, ...])
+    assert_type(volume.element_blocks[0].connectivity, npt.NDArray[np.intp])
+    assert_type(volume.sets, Mapping[str, MeshSet])
+    assert_type(volume.sets["load"].elements, Mapping[int, npt.NDArray[np.intp]])

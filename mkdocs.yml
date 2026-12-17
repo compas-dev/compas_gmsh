@@ -134,10 +134,8 @@ nav:
   - Tutorial: tutorial.md
   - Examples: examples.md
   - API:
-      - Models:
-          - Model: api/compas_gmsh.models.Model.md
-          - MeshModel: api/compas_gmsh.models.MeshModel.md
-      - Mesh options: api/compas_gmsh.options.MeshOptions.md
+      - Meshing: api/meshing.md
+      - Mesh result: api/result.md
   - Other:
       - License: license.md
       - Acknowledgements: acknowledgements.md

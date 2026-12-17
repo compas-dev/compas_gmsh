@@ -1,71 +1,64 @@
 # Tutorial
 
-Gmsh uses process-global runtime state. Create a model, perform the meshing
-work, and always call `destroy` in a `finally` block.
-
-## Planar meshing
-
-The following example builds a square with Gmsh's OCC kernel, generates a
-two-dimensional triangular mesh, and converts it to a COMPAS mesh.
+## Mesh a plate
 
 ```python
-from compas_gmsh.models import Model
+from compas.geometry import Polygon
+from compas_gmsh import mesh_surface
 
-model = Model(name="square")
-try:
-    points = [
-        model.occ.add_point(0.0, 0.0, 0.0),
-        model.occ.add_point(1.0, 0.0, 0.0),
-        model.occ.add_point(1.0, 1.0, 0.0),
-        model.occ.add_point(0.0, 1.0, 0.0),
-    ]
-    curves = [model.occ.add_line(points[index], points[(index + 1) % 4]) for index in range(4)]
-    loop = model.occ.add_curve_loop(curves)
-    model.occ.add_plane_surface([loop])
-
-    model.generate_mesh(2)
-    mesh = model.mesh_to_compas()
-finally:
-    model.destroy()
+plate = Polygon.from_rectangle([0.0, 0.0, 0.0], 1.0, 1.0)
+result = mesh_surface(plate, size=0.2)
+mesh = result.to_mesh()
 ```
 
-`generate_mesh` synchronizes the OCC model before meshing. The conversion
-retains the Gmsh node connectivity and returns an ordinary COMPAS `Mesh`.
+`size` is an upper bound on the Gmsh target size, in the geometry's length
+units. Each row in `result.nodes` contains three coordinates. Each block in
+`result.element_blocks` contains the elements of one Gmsh type. Its connectivity
+uses zero-based indices into `result.nodes` in native Gmsh node order. The result
+includes boundary elements alongside the plate triangles. `result.node_tags`
+gives the native Gmsh tag for each node row. `to_mesh()` converts
+first-order triangular and quadrilateral surface results to a COMPAS `Mesh`.
 
-## Solid meshing
+## Mesh a solid
 
-For a three-dimensional mesh, add a closed OCC solid and request dimension 3.
+Pass a STEP path or a COMPAS BRep to `mesh_volume()`. A BRep needs a working
+STEP exporter such as COMPAS OCC. The package removes the intermediate STEP
+file after import, including on error.
 
 ```python
-from compas_gmsh.models import Model
+from compas_gmsh import mesh_volume
 
-model = Model(name="box")
-try:
-    model.occ.add_box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
-    model.generate_mesh(3)
-    tetrahedra = model.mesh_to_tets()
-finally:
-    model.destroy()
+result = mesh_volume("solid.step", size=0.25)
+for block in result.element_blocks:
+    if block.dimension == 3:
+        print(block.name, len(block.connectivity))
 ```
 
-`mesh_to_tets` returns one COMPAS `Polyhedron` per first-order tetrahedral
-element. The wrapper currently assumes the four-node tetrahedron element type;
-high-order elements require separate handling.
+## Access the native Gmsh model
 
-## Importing a BRep
-
-`Model.from_brep` exchanges geometry through the core `Brep.to_step` contract.
-The temporary directory and STEP file exist only while Gmsh opens the model and
-are removed on both success and failure.
+Use `MeshingSession` when you need to build geometry, establish physical
+groups, or configure meshing with native Gmsh calls. Gmsh state belongs to
+one session at a time. The geometry and mesh live inside the `with` block.
+The returned coordinates, connectivity, and named sets remain readable after
+the session closes.
 
 ```python
-model = Model.from_brep(brep)
-try:
-    model.generate_mesh(3)
-finally:
-    model.destroy()
+from compas_gmsh import MeshingSession
+
+with MeshingSession("plate") as session:
+    model = session.model
+    plate = model.occ.add_rectangle(0.0, 0.0, 0.0, 1.0, 1.0)
+    model.occ.synchronize()
+    model.add_physical_group(2, [plate], name="plate")
+    result = session.mesh_surface(size=0.2)
+
+plate_set = result.sets["plate"]
+plate_points = result.nodes[plate_set.nodes]
+for block_index, rows in plate_set.elements.items():
+    plate_elements = result.element_blocks[block_index].connectivity[rows]
 ```
 
-The BRep must provide a working STEP exporter, normally through a geometry
-plugin such as COMPAS OCC. This optional native integration is not required for
-ordinary `compas_gmsh` installation or planar/solid OCC meshing.
+Use unique names across all physical groups you want in the result. Each
+set indexes its own elements and nodes in the shared result. Element order
+and boundary connectivity follow Gmsh's conventions. Use geometry in the
+same coordinate system and length units throughout the model.

@@ -1,21 +1,15 @@
 """Headless smoke test for the exact installed wheel."""
 
-from compas_gmsh.models import Model
+from compas.geometry import Polygon
+from compas_gmsh import MeshingSession
+from compas_gmsh import mesh_surface
 
-model = Model(name="installed-wheel")
-try:
-    points = [
-        model.occ.add_point(0.0, 0.0, 0.0),
-        model.occ.add_point(1.0, 0.0, 0.0),
-        model.occ.add_point(1.0, 1.0, 0.0),
-        model.occ.add_point(0.0, 1.0, 0.0),
-    ]
-    curves = [model.occ.add_line(points[index], points[(index + 1) % 4]) for index in range(4)]
-    loop = model.occ.add_curve_loop(curves)
-    model.occ.add_plane_surface([loop])
-    model.generate_mesh(2)
-    mesh = model.mesh_to_compas()
-    assert mesh.number_of_vertices() > 0
-    assert mesh.number_of_faces() > 0
-finally:
-    model.destroy()
+plate = Polygon.from_rectangle([0.0, 0.0, 0.0], 1.0, 1.0)
+surface = mesh_surface(plate, size=0.25)
+assert surface.to_mesh().number_of_faces() > 0
+
+with MeshingSession("installed-wheel") as session:
+    session.model.occ.add_box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
+    volume = session.mesh_volume(size=0.5)
+
+assert any(block.dimension == 3 and block.connectivity.shape[1] == 4 for block in volume.element_blocks)

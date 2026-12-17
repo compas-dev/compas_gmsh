@@ -2,13 +2,9 @@
 
 from compas.geometry import Box
 from compas.geometry import Brep
-from compas_gmsh.models import Model
+from compas_gmsh import mesh_volume
 
 brep = Brep.from_box(Box(1.0))
-model = Model.from_brep(brep)
-try:
-    model.generate_mesh(3)
-    tetrahedra = model.mesh_to_tets()
-    print(len(tetrahedra))
-finally:
-    model.destroy()
+result = mesh_volume(brep)
+(tetrahedra,) = [block for block in result.element_blocks if block.dimension == 3]
+print(len(tetrahedra.connectivity))

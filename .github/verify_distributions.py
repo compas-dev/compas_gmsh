@@ -44,7 +44,8 @@ def verify_wheel(wheel: Path) -> None:
         names = set(archive.namelist())
         required = {
             "compas_gmsh/__init__.py",
-            "compas_gmsh/models/model.py",
+            "compas_gmsh/result.py",
+            "compas_gmsh/session.py",
             "compas_gmsh/py.typed",
         }
         if not required.issubset(names):
@@ -82,6 +83,8 @@ def verify_sdist(sdist: Path) -> None:
         f"{root}/README.md",
         f"{root}/pyproject.toml",
         f"{root}/src/compas_gmsh/__init__.py",
+        f"{root}/src/compas_gmsh/result.py",
+        f"{root}/src/compas_gmsh/session.py",
         f"{root}/src/compas_gmsh/py.typed",
         f"{root}/tests/fixtures/line.step",
     }

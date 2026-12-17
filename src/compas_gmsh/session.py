@@ -1,0 +1,326 @@
+# pyright: strict, reportMissingTypeStubs=false, reportUnknownMemberType=false
+
+"""Adapt Gmsh's generated Python API to the typed COMPAS meshing interface."""
+
+import os
+import tempfile
+from collections.abc import Iterable
+from math import isfinite
+from pathlib import Path
+from threading import Lock
+from types import MappingProxyType
+from types import TracebackType
+from typing import Self
+from typing import TypeAlias
+from typing import cast
+
+import gmsh
+import numpy as np
+
+from compas.geometry import Brep
+from compas.geometry import Polygon
+
+from .result import Coordinates
+from .result import ElementBlock
+from .result import Indices
+from .result import MeshResult
+from .result import MeshSet
+from .result import Tags
+
+__all__ = ["MeshingSession", "mesh_surface", "mesh_volume"]
+
+_DimTag: TypeAlias = tuple[int, int]
+_Elements: TypeAlias = tuple[Iterable[int], list[Tags], list[Tags]]
+_RUNTIME_LOCK = Lock()
+
+
+class MeshingSession:
+    """Manage one Gmsh model in a `with` block.
+
+    Parameters
+    ----------
+    name
+        Name of the Gmsh model.
+    verbose
+        Print Gmsh messages to the terminal.
+
+    Notes
+    -----
+    Gmsh uses process-global state. A session owns that state until it exits.
+    Entering while another session or a native Gmsh runtime is active raises
+    `RuntimeError`. Use the native SDK within the session that owns the model.
+
+    """
+
+    def __init__(self, name: str = "compas_gmsh", *, verbose: bool = False) -> None:
+        self._name = name
+        self._verbose = verbose
+        self._active = False
+
+    def __enter__(self) -> Self:
+        """Initialize Gmsh and create the model owned by this session."""
+        if not _RUNTIME_LOCK.acquire(blocking=False):
+            raise RuntimeError("A Gmsh meshing session is already active.")
+
+        try:
+            if gmsh.is_initialized():
+                raise RuntimeError("A native Gmsh runtime is already active.")
+            try:
+                gmsh.initialize(readConfigFiles=False, interruptible=False)
+                gmsh.option.set_number("General.Terminal", int(self._verbose))
+                gmsh.model.add(self._name)
+            except BaseException:
+                if gmsh.is_initialized():
+                    gmsh.finalize()
+                raise
+        except BaseException:
+            _RUNTIME_LOCK.release()
+            raise
+
+        self._active = True
+        return self
+
+    def __exit__(self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None) -> None:
+        """Finalize the Gmsh runtime on normal and exceptional exit."""
+        self._require_active()
+        try:
+            gmsh.finalize()
+        finally:
+            self._active = False
+            _RUNTIME_LOCK.release()
+
+    @property
+    def model(self) -> type[gmsh.model]:
+        """The native Gmsh model API, available inside the active session."""
+        self._require_active()
+        return gmsh.model
+
+    def add_polygon(self, polygon: Polygon) -> int:
+        """Add a planar COMPAS polygon to the OCC model.
+
+        Parameters
+        ----------
+        polygon
+            A planar polygon with at least three vertices and no holes.
+
+        Returns
+        -------
+        int
+            The OCC surface tag.
+
+        """
+        occ = self.model.occ
+        if len(polygon.points) < 3 or not polygon.is_planar:
+            raise ValueError("A surface polygon must be planar and have at least three vertices.")
+        points = [cast(int, occ.add_point(point.x, point.y, point.z)) for point in polygon.points]
+        curves = [cast(int, occ.add_line(start, end)) for start, end in zip(points, points[1:] + points[:1])]
+        loop = cast(int, occ.add_curve_loop(curves))
+        return cast(int, occ.add_plane_surface([loop]))
+
+    def import_step(self, filepath: str | os.PathLike[str]) -> list[tuple[int, int]]:
+        """Import STEP geometry into the session's OCC model.
+
+        Parameters
+        ----------
+        filepath
+            Path to the STEP file. The file is read in place.
+
+        Returns
+        -------
+        list[tuple[int, int]]
+            Imported entity dimensions and tags reported by Gmsh.
+
+        """
+        return cast(list[_DimTag], self.model.occ.import_shapes(os.fspath(filepath), highestDimOnly=False, format="step"))
+
+    def import_brep(self, brep: Brep) -> list[tuple[int, int]]:
+        """Import a COMPAS BRep through its STEP exporter.
+
+        Parameters
+        ----------
+        brep
+            Boundary representation with an available STEP export backend.
+
+        Returns
+        -------
+        list[tuple[int, int]]
+            Imported entity dimensions and tags reported by Gmsh. The
+            intermediate file is removed before the method returns.
+
+        """
+        self._require_active()
+        with tempfile.TemporaryDirectory(prefix="compas-gmsh-") as directory:
+            filepath = Path(directory) / "geometry.step"
+            brep.to_step(filepath)
+            return self.import_step(filepath)
+
+    def mesh_surface(self, *, size: float | None = None) -> MeshResult:
+        """Generate a mesh of the surfaces in the session.
+
+        Parameters
+        ----------
+        size
+            Optional upper bound on Gmsh's target size in geometry units.
+
+        Returns
+        -------
+        MeshResult
+            A two-dimensional mesh detached from the session.
+
+        """
+        return self._mesh(2, size)
+
+    def mesh_volume(self, *, size: float | None = None) -> MeshResult:
+        """Generate a mesh of the solids in the session.
+
+        Parameters
+        ----------
+        size
+            Optional upper bound on Gmsh's target size in geometry units.
+
+        Returns
+        -------
+        MeshResult
+            A three-dimensional mesh detached from the session.
+
+        """
+        return self._mesh(3, size)
+
+    def _require_active(self) -> None:
+        if not self._active:
+            raise RuntimeError("Use the Gmsh model inside its meshing session.")
+
+    def _mesh(self, dimension: int, size: float | None) -> MeshResult:
+        model = self.model
+        if size is not None and (not isfinite(size) or size <= 0.0):
+            raise ValueError("Mesh size must be a positive finite length.")
+
+        model.occ.synchronize()
+        actual_dimension = cast(int, model.get_dimension())
+        if actual_dimension != dimension:
+            raise ValueError(f"Expected model dimension {dimension}, got {actual_dimension}.")
+
+        if size is None:
+            model.mesh.generate(dimension)
+        else:
+            previous_size = gmsh.option.get_number("Mesh.MeshSizeMax")
+            gmsh.option.set_number("Mesh.MeshSizeMax", size)
+            try:
+                model.mesh.generate(dimension)
+            finally:
+                gmsh.option.set_number("Mesh.MeshSizeMax", previous_size)
+
+        return _extract_mesh(model, dimension)
+
+
+def mesh_surface(geometry: Polygon | Brep | str | os.PathLike[str], *, size: float | None = None) -> MeshResult:
+    """Generate a finite element mesh of a planar or curved surface.
+
+    Parameters
+    ----------
+    geometry
+        A planar COMPAS polygon, a surface BRep with a STEP exporter,
+        or a path to a STEP file containing surfaces.
+    size
+        Optional upper bound on Gmsh's target size in geometry units.
+
+    Returns
+    -------
+    MeshResult
+        The surface mesh and its lower-dimensional elements.
+
+    """
+    with MeshingSession() as session:
+        if isinstance(geometry, Polygon):
+            session.add_polygon(geometry)
+        elif isinstance(geometry, (str, os.PathLike)):
+            session.import_step(geometry)
+        else:
+            session.import_brep(geometry)
+        return session.mesh_surface(size=size)
+
+
+def mesh_volume(geometry: Brep | str | os.PathLike[str], *, size: float | None = None) -> MeshResult:
+    """Generate a finite element mesh of a solid.
+
+    Parameters
+    ----------
+    geometry
+        A solid COMPAS BRep with a STEP exporter or a path to a STEP file
+        containing solids.
+    size
+        Optional upper bound on Gmsh's target size in geometry units.
+
+    Returns
+    -------
+    MeshResult
+        The volume mesh and its lower-dimensional elements.
+
+    """
+    with MeshingSession() as session:
+        if isinstance(geometry, (str, os.PathLike)):
+            session.import_step(geometry)
+        else:
+            session.import_brep(geometry)
+        return session.mesh_volume(size=size)
+
+
+def _extract_mesh(model: type[gmsh.model], dimension: int) -> MeshResult:
+    tags, coordinates, _ = cast(tuple[Tags, Coordinates, Coordinates], model.mesh.get_nodes(returnParametricCoord=False))
+    order = np.argsort(tags)
+    node_tags = tags[order]
+    nodes = coordinates.reshape(-1, 3)[order]
+    nodes.setflags(write=False)
+    node_tags.setflags(write=False)
+
+    blocks: list[ElementBlock] = []
+    block_indices: dict[int, int] = {}
+    types, element_tags, connectivity = cast(_Elements, model.mesh.get_elements())
+    for element_type, tags, node_tags_by_element in zip(types, element_tags, connectivity, strict=True):
+        element_type = int(element_type)
+        name, dim, degree, node_count, _, _ = model.mesh.get_element_properties(element_type)
+        rows = np.argsort(tags)
+        sorted_tags = tags[rows]
+        indices = np.searchsorted(node_tags, node_tags_by_element.reshape(-1, node_count)[rows])
+        sorted_tags.setflags(write=False)
+        indices.setflags(write=False)
+        block_indices[element_type] = len(blocks)
+        blocks.append(ElementBlock(element_type, name, dim, degree, sorted_tags, indices))
+
+    if not any(block.dimension == dimension and len(block.tags) for block in blocks):
+        raise RuntimeError(f"Gmsh generated no {dimension}D elements.")
+
+    sets = _extract_sets(model, blocks, block_indices)
+    return MeshResult(dimension, nodes, node_tags, tuple(blocks), MappingProxyType(sets))
+
+
+def _extract_sets(model: type[gmsh.model], blocks: list[ElementBlock], block_indices: dict[int, int]) -> dict[str, MeshSet]:
+    sets: dict[str, MeshSet] = {}
+    for dimension, tag in cast(list[_DimTag], model.get_physical_groups()):
+        name = model.get_physical_name(dimension, tag)
+        if not name:
+            continue
+        if name in sets:
+            raise ValueError(f"Physical group names must be unique across dimensions: {name!r}.")
+
+        group_tags: dict[int, list[Tags]] = {}
+        entities = cast(Iterable[int], model.get_entities_for_physical_group(dimension, tag))
+        for entity in entities:
+            types, element_tags, _ = cast(_Elements, model.mesh.get_elements(dimension, entity))
+            for element_type, tags in zip(types, element_tags, strict=True):
+                group_tags.setdefault(block_indices[int(element_type)], []).append(tags)
+
+        elements: dict[int, Indices] = {}
+        group_connectivity: list[Indices] = []
+        for index, tags in group_tags.items():
+            block = blocks[index]
+            rows = np.searchsorted(block.tags, np.unique(np.concatenate(tags)))
+            rows.setflags(write=False)
+            elements[index] = rows
+            group_connectivity.append(block.connectivity[rows].ravel())
+
+        nodes = np.unique(np.concatenate(group_connectivity)) if group_connectivity else np.empty(0, dtype=np.intp)
+        nodes.setflags(write=False)
+        sets[name] = MeshSet(dimension, nodes, MappingProxyType(elements))
+
+    return sets

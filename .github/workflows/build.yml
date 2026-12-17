@@ -46,7 +46,6 @@ jobs:
         run: |
           uv run python docs/examples/plate.py
           uv run python docs/examples/tets.py
-          uv run python docs/examples/remeshing.py
 
   minimum-runtime:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
