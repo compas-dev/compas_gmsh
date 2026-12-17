@@ -1,4 +1,4 @@
-"""Headless smoke test for the exact installed wheel."""
+"""Headless smoke test for an installed distribution."""
 
 from compas.geometry import Polygon
 from compas_gmsh import MeshingSession

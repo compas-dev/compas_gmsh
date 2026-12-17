@@ -1,0 +1,5 @@
+# Lower bounds from pyproject.toml.
+compas==3.0.0
+gmsh==4.13.1
+numpy==1.26.0
+pytest>=8

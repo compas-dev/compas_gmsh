@@ -163,6 +163,6 @@ docstring-code-format = true
 docstring-code-line-length = "dynamic"
 
 [tool.pyright]
-include = ["src/compas_gmsh", "tests", "docs/examples", ".github/installed_typing_consumer.py"]
+include = ["src/compas_gmsh", "tests", "docs/examples", ".github/ci/installed_typing_consumer.py"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"

@@ -1,22 +1,12 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-
+about: Suggest a COMPAS Gmsh meshing capability
 ---
-# Feature Request
 
-As a [role], I want [something] so that [benefit].
+## Meshing workflow
 
-## Details
+Describe the geometry, element types, or constraints your workflow needs and where you get stuck today.
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is.
+## Desired result
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
-
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
-
-**Additional context**
-Add any other context or screenshots about the feature request here.
+Describe the mesh or mesh data you need. A small example is welcome.

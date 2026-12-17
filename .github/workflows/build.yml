@@ -38,10 +38,14 @@ jobs:
           dependency-groups: dev
       - name: Record runtime platform
         run: uv run python -c "import platform; print(platform.platform(), platform.machine())"
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pyright
-      - run: uv run pytest
+      - name: Check style
+        run: uv run ruff check .
+      - name: Check formatting
+        run: uv run ruff format --check .
+      - name: Check typing
+        run: uv run pyright
+      - name: Run tests
+        run: uv run pytest
       - name: Run headless documentation examples
         run: |
           uv run python docs/examples/plate.py
@@ -63,39 +67,40 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libglu1-mesa
-      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+      # This job resolves the minimum runtime in its own environment.
+      - uses: actions/setup-python@v7.0.0
         with:
           python-version: "3.12"
+      - uses: astral-sh/setup-uv@v10.0.0
       - name: Create isolated minimum-dependency environment
         run: uv venv --python 3.12 "${{ runner.temp }}/minimum-env"
       - name: Install declared lower bounds
         run: >-
           uv pip install --python "${{ runner.temp }}/minimum-env"
-          "compas==3.0.0"
-          "gmsh==4.13.1"
-          "numpy==1.26.0"
-          "pytest>=8"
+          --requirement .github/ci/minimum-requirements.txt
       - name: Install wrapper without changing minimum dependency resolution
         run: uv pip install --python "${{ runner.temp }}/minimum-env" --no-deps .
       - name: Record minimum runtime platform and versions
         run: >-
-          uv run --python "${{ runner.temp }}/minimum-env" --no-project --no-sync python -c
+          uv run --python "${{ runner.temp }}/minimum-env" --no-project python -c
           "import compas, gmsh, numpy, platform;
           print(platform.platform(), platform.machine(), compas.__version__, gmsh.__version__, numpy.__version__)"
-      - run: uv run --python "${{ runner.temp }}/minimum-env" --no-project --no-sync python -m pytest
+      - name: Run tests with minimum dependencies
+        run: uv run --python "${{ runner.temp }}/minimum-env" --no-project python -m pytest
 
   occ-integration:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
     runs-on: ubuntu-24.04
     steps:
-      - uses: compas-dev/compas-actions/ci@v2.0.1
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
         with:
           python-version: "3.12"
           management-tool: conda
           conda-environment: compas-gmsh-occ
-          environment-file: .github/environment-occ.yml
-          invoke-tasks: ""
-          submodules: "false"
+          environment-file: .github/ci/environment-occ.yml
       - name: Install Linux Gmsh loader dependency
         run: |
           sudo apt-get update
@@ -136,20 +141,19 @@ jobs:
       - name: Verify and install the exact wheel
         shell: bash
         run: |
-          uv run python .github/verify_distributions.py "${RUNNER_TEMP}/dist"
+          uv run python .github/ci/verify_distributions.py "${RUNNER_TEMP}/dist"
           uv run twine check --strict "${RUNNER_TEMP}"/dist/*
           uv venv --python 3.12 "${RUNNER_TEMP}/wheel-env"
-          uv pip install --python "${RUNNER_TEMP}/wheel-env/bin/python" \
-            "${RUNNER_TEMP}"/dist/*.whl \
-            "pyright==1.1.414"
-          cp .github/installed_runtime_consumer.py "${RUNNER_TEMP}/installed_runtime_consumer.py"
-          cp .github/installed_typing_consumer.py "${RUNNER_TEMP}/installed_typing_consumer.py"
-          cp .github/installed_pyrightconfig.json "${RUNNER_TEMP}/pyrightconfig.json"
+          wheel_python="${RUNNER_TEMP}/wheel-env/bin/python"
+          uv pip install --python "$wheel_python" "${RUNNER_TEMP}"/dist/*.whl
+          cp .github/ci/installed_{runtime,typing}_consumer.py "$RUNNER_TEMP/"
           cd "${RUNNER_TEMP}"
-          "${RUNNER_TEMP}/wheel-env/bin/python" installed_runtime_consumer.py
-          export PYTHONPATH="${RUNNER_TEMP}/wheel-env/lib/python3.12/site-packages"
-          "${RUNNER_TEMP}/wheel-env/bin/python" -m pyright --project pyrightconfig.json installed_typing_consumer.py
-          "${RUNNER_TEMP}/wheel-env/bin/python" -m pyright --project pyrightconfig.json --verifytypes compas_gmsh --ignoreexternal
+          "$wheel_python" installed_runtime_consumer.py
+          # Use the project's locked Pyright to inspect the installed wheel.
+          PYTHONPATH=$("$wheel_python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          export PYTHONPATH
+          uv run --project "$GITHUB_WORKSPACE" pyright --pythonpath "$wheel_python" installed_typing_consumer.py
+          uv run --project "$GITHUB_WORKSPACE" pyright --pythonpath "$wheel_python" --verifytypes compas_gmsh --ignoreexternal
       - name: Install and exercise the exact source distribution
         shell: bash
         run: |
