@@ -109,6 +109,61 @@ before meshing and tag their shared CAD surface as a physical group. Its
 facets share the same nodes and have two sides, each oriented outward from
 its own cell. This lets the FE adapter select the required side by cell.
 
+## Size elements around features
+
+Use `MeshSizing` in place of `size` to control the background size, refinement
+around CAD features, and sizes on named constraints. For example, pass the
+following settings to `mesh_volume()` or `session.mesh_volume()` after naming
+a bearing patch `bearing`.
+
+```python
+from compas_gmsh import MeshSizing
+
+sizing = MeshSizing(
+    background_size=0.75,
+    minimum_size=0.12,
+    crease_angle=30.0,
+    crease_size=0.28,
+    elements_per_circle=24,
+    local_sizes={"bearing": 0.2},
+    transition_distance=0.8,
+)
+```
+
+Crease detection samples the normal angle between CAD faces that share an
+edge. Curvature sizing uses the target number of elements per full turn.
+Named regions and detected creases use their target size on the geometry and
+transition toward the background size with distance. The finest applicable
+target takes precedence, bounded by the minimum and background sizes. Set
+`crease_angle=None` to disable crease refinement or `elements_per_circle=0`
+to disable curvature sizing. See the [runnable sizing example](examples/feature_sizing.py).
+
+Managed local sizing uses its own Gmsh background field. In a native session,
+choose it or supply your own size fields. For volume meshes, managed local
+fields work with Gmsh's Delaunay and HXT algorithms.
+
+## Check element quality
+
+Every generated mesh has a `result.quality` report for its requested
+dimension. The report groups minimum Jacobian determinants and shape scores
+by element block, in the same row order as the block's Gmsh element tags.
+Invalid elements raise `MeshQualityError`. An optional `minimum_quality`
+between zero and one also rejects elements below that shape score.
+
+```python
+from compas_gmsh import MeshQualityError, mesh_volume
+
+try:
+    result = mesh_volume("block.step", size=0.35, minimum_quality=0.25)
+except MeshQualityError as error:
+    for measurements in error.report.blocks:
+        block = error.result.element_blocks[measurements.block_index]
+        print(block.name, measurements.invalid_tags, measurements.below_threshold_tags)
+```
+
+The report concerns element geometry. Assess the accuracy of an FE result
+with a mesh convergence study for the response of interest.
+
 ## Access the native Gmsh model
 
 Use `MeshingSession` when you need to build geometry, establish physical

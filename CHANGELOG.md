@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added planar footprint validation against the requested tolerance using Shapely.
 * Added COMPAS Desktop examples for inspecting plate constraints and tetrahedral cells.
 * Added conforming OCC constraints on curved shells and solids, including exterior bearing patches and oriented tetrahedral facet sides.
+* Added feature-based mesh sizing for CAD creases, curvature, and named constraint domains.
+* Added element validity and shape reports with native element tags and a configurable shape threshold.
 
 ### Changed
 

@@ -49,8 +49,10 @@ def verify_wheel(wheel: Path) -> None:
             "compas_gmsh/_imprint.py",
             "compas_gmsh/_planar.py",
             "compas_gmsh/_plate.py",
+            "compas_gmsh/quality.py",
             "compas_gmsh/result.py",
             "compas_gmsh/session.py",
+            "compas_gmsh/sizing.py",
             "compas_gmsh/py.typed",
         }
         if not required.issubset(names):
@@ -92,8 +94,10 @@ def verify_sdist(sdist: Path) -> None:
         f"{root}/src/compas_gmsh/_imprint.py",
         f"{root}/src/compas_gmsh/_planar.py",
         f"{root}/src/compas_gmsh/_plate.py",
+        f"{root}/src/compas_gmsh/quality.py",
         f"{root}/src/compas_gmsh/result.py",
         f"{root}/src/compas_gmsh/session.py",
+        f"{root}/src/compas_gmsh/sizing.py",
         f"{root}/src/compas_gmsh/py.typed",
         f"{root}/tests/fixtures/line.step",
     }

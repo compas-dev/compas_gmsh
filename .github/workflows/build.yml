@@ -52,6 +52,7 @@ jobs:
           uv run python docs/examples/curved_shell.py
           uv run python docs/examples/tets.py
           uv run python docs/examples/bearing.py
+          uv run python docs/examples/feature_sizing.py
 
   minimum-runtime:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"

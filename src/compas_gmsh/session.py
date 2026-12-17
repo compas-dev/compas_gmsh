@@ -7,7 +7,6 @@ import tempfile
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
-from math import isfinite
 from pathlib import Path
 from threading import Lock
 from types import MappingProxyType
@@ -28,12 +27,16 @@ from compas.geometry import Polyline
 from ._bearing import mesh_with_bearing_patches
 from ._imprint import imprint
 from ._plate import mesh_plate
+from .quality import MeshQualityError
+from .quality import measure_quality
 from .result import Coordinates
 from .result import ElementBlock
 from .result import Indices
 from .result import MeshResult
 from .result import MeshSet
 from .result import Tags
+from .sizing import MeshSizing
+from .sizing import mesh_sizing
 
 __all__ = ["MeshingSession", "mesh_surface", "mesh_volume"]
 
@@ -162,13 +165,17 @@ class MeshingSession:
             brep.to_step(filepath)
             return self.import_step(filepath)
 
-    def mesh_surface(self, *, size: float | None = None) -> MeshResult:
+    def mesh_surface(self, *, size: float | None = None, sizing: MeshSizing | None = None, minimum_quality: float | None = None) -> MeshResult:
         """Generate a mesh of the surfaces in the session.
 
         Parameters
         ----------
         size
             Optional upper bound on Gmsh's target size in geometry units.
+        sizing
+            Feature-based sizing settings. Supply this or `size`.
+        minimum_quality
+            Optional minimum shape score between zero and one.
 
         Returns
         -------
@@ -176,7 +183,7 @@ class MeshingSession:
             A two-dimensional mesh detached from the session.
 
         """
-        return self._mesh(2, size)
+        return self._mesh(2, size, sizing, minimum_quality)
 
     def imprint(
         self, domains: Sequence[tuple[int, int]], constraints: Mapping[str, Sequence[tuple[int, int]]] | None = None
@@ -186,7 +193,7 @@ class MeshingSession:
         Parameters
         ----------
         domains
-        Dimension and tag pairs of surfaces or volumes to partition. The
+            Dimension and tag pairs of surfaces or volumes to partition. The
             domains can meet at their boundaries.
         constraints
             Names mapped to OCC entity pairs of one dimension per name.
@@ -209,13 +216,17 @@ class MeshingSession:
         """
         return imprint(self.model, domains, constraints or {})
 
-    def mesh_volume(self, *, size: float | None = None) -> MeshResult:
+    def mesh_volume(self, *, size: float | None = None, sizing: MeshSizing | None = None, minimum_quality: float | None = None) -> MeshResult:
         """Generate a mesh of the solids in the session.
 
         Parameters
         ----------
         size
             Optional upper bound on Gmsh's target size in geometry units.
+        sizing
+            Feature-based sizing settings. Supply this or `size`.
+        minimum_quality
+            Optional minimum shape score between zero and one.
 
         Returns
         -------
@@ -223,39 +234,34 @@ class MeshingSession:
             A three-dimensional mesh detached from the session.
 
         """
-        return self._mesh(3, size)
+        return self._mesh(3, size, sizing, minimum_quality)
 
     def _require_active(self) -> None:
         if not self._active:
             raise RuntimeError("Use the Gmsh model inside its meshing session.")
 
-    def _mesh(self, dimension: int, size: float | None) -> MeshResult:
+    def _mesh(self, dimension: int, size: float | None, sizing: MeshSizing | None, minimum_quality: float | None) -> MeshResult:
         model = self.model
-        if size is not None and (not isfinite(size) or size <= 0.0):
-            raise ValueError("Mesh size must be a positive finite length.")
+        if minimum_quality is not None and not 0.0 <= minimum_quality <= 1.0:
+            raise ValueError("Minimum quality must be between zero and one.")
 
         model.occ.synchronize()
         actual_dimension = cast(int, model.get_dimension())
         if actual_dimension != dimension:
             raise ValueError(f"Expected model dimension {dimension}, got {actual_dimension}.")
 
-        if size is None:
+        with mesh_sizing(model, dimension, size, sizing):
             model.mesh.generate(dimension)
-        else:
-            previous_size = gmsh.option.get_number("Mesh.MeshSizeMax")
-            gmsh.option.set_number("Mesh.MeshSizeMax", size)
-            try:
-                model.mesh.generate(dimension)
-            finally:
-                gmsh.option.set_number("Mesh.MeshSizeMax", previous_size)
 
-        return _extract_mesh(model, dimension)
+        return _extract_mesh(model, dimension, minimum_quality)
 
 
 def mesh_surface(
     geometry: Polygon | Brep | str | os.PathLike[str],
     *,
     size: float | None = None,
+    sizing: MeshSizing | None = None,
+    minimum_quality: float | None = None,
     holes: Sequence[Polygon] = (),
     constraints: Mapping[str, Point | Line | Polyline | Polygon] | None = None,
     tolerance: float | None = None,
@@ -269,6 +275,11 @@ def mesh_surface(
         or a path to a STEP file containing surfaces.
     size
         Optional upper bound on Gmsh's target size in geometry units.
+    sizing
+        Feature-based sizing settings. Supply this or `size`.
+    minimum_quality
+        Optional minimum shape score between zero and one. A failing mesh
+        raises `MeshQualityError` with the detached result and diagnostics.
     holes
         Polygonal openings in a planar polygon input. They must be contained
         by the outline and have disjoint interiors.
@@ -294,13 +305,15 @@ def mesh_surface(
         or if planar meshing options are given with a BRep or STEP input.
     RuntimeError
         If Gmsh's result does not conform to the prescribed domains.
+    MeshQualityError
+        If any surface elements are invalid or fall below `minimum_quality`.
 
     """
     if holes or constraints or tolerance is not None:
         if not isinstance(geometry, Polygon):
             raise ValueError("Supply a planar COMPAS Polygon when using openings, constraints, or a geometry tolerance.")
         with MeshingSession() as session:
-            return mesh_plate(session, geometry, holes, constraints or {}, size, tolerance)
+            return mesh_plate(session, geometry, holes, constraints or {}, size=size, sizing=sizing, minimum_quality=minimum_quality, tolerance=tolerance)
 
     with MeshingSession() as session:
         if isinstance(geometry, Polygon):
@@ -309,11 +322,17 @@ def mesh_surface(
             session.import_step(geometry)
         else:
             session.import_brep(geometry)
-        return session.mesh_surface(size=size)
+        return session.mesh_surface(size=size, sizing=sizing, minimum_quality=minimum_quality)
 
 
 def mesh_volume(
-    geometry: Brep | str | os.PathLike[str], *, size: float | None = None, constraints: Mapping[str, Polygon] | None = None, tolerance: float | None = None
+    geometry: Brep | str | os.PathLike[str],
+    *,
+    size: float | None = None,
+    sizing: MeshSizing | None = None,
+    minimum_quality: float | None = None,
+    constraints: Mapping[str, Polygon] | None = None,
+    tolerance: float | None = None,
 ) -> MeshResult:
     """Generate a finite element mesh of a solid.
 
@@ -324,6 +343,11 @@ def mesh_volume(
         containing solids.
     size
         Optional upper bound on Gmsh's target size in geometry units.
+    sizing
+        Feature-based sizing settings. Supply this or `size`.
+    minimum_quality
+        Optional minimum shape score between zero and one. A failing mesh
+        raises `MeshQualityError` with the detached result and diagnostics.
     constraints
         Named planar polygonal bearing patches on the exterior of the solid
         model. Read the corresponding outward-oriented facets with
@@ -337,6 +361,11 @@ def mesh_volume(
     MeshResult
         The volume mesh and its lower-dimensional elements.
 
+    Raises
+    ------
+    MeshQualityError
+        If any volume elements are invalid or fall below `minimum_quality`.
+
     """
     with MeshingSession() as session:
         if isinstance(geometry, (str, os.PathLike)):
@@ -344,11 +373,11 @@ def mesh_volume(
         else:
             session.import_brep(geometry)
         if constraints:
-            return mesh_with_bearing_patches(session, constraints, size, tolerance)
-        return session.mesh_volume(size=size)
+            return mesh_with_bearing_patches(session, constraints, size=size, sizing=sizing, minimum_quality=minimum_quality, tolerance=tolerance)
+        return session.mesh_volume(size=size, sizing=sizing, minimum_quality=minimum_quality)
 
 
-def _extract_mesh(model: type[gmsh.model], dimension: int) -> MeshResult:
+def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: float | None) -> MeshResult:
     tags, coordinates, _ = cast(tuple[Tags, Coordinates, Coordinates], model.mesh.get_nodes(returnParametricCoord=False))
     order = np.argsort(tags)
     node_tags = tags[order]
@@ -374,7 +403,11 @@ def _extract_mesh(model: type[gmsh.model], dimension: int) -> MeshResult:
         raise RuntimeError(f"Gmsh generated no {dimension}D elements.")
 
     sets = _extract_sets(model, blocks, block_indices)
-    return MeshResult(dimension, nodes, node_tags, tuple(blocks), MappingProxyType(sets))
+    quality = measure_quality(model.mesh, blocks, dimension, minimum_quality)
+    result = MeshResult(dimension, nodes, node_tags, tuple(blocks), MappingProxyType(sets), quality)
+    if not quality.passed:
+        raise MeshQualityError(result, quality)
+    return result
 
 
 def _extract_sets(model: type[gmsh.model], blocks: list[ElementBlock], block_indices: dict[int, int]) -> dict[str, MeshSet]:

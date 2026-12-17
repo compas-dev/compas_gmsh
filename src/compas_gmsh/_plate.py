@@ -35,6 +35,7 @@ from .result import MeshResult
 
 if TYPE_CHECKING:
     from .session import MeshingSession
+    from .sizing import MeshSizing
 
 _DimTag = tuple[int, int]
 _Constraint = Point | Line | Polyline | Polygon
@@ -45,7 +46,10 @@ def mesh_plate(
     outline: Polygon,
     holes: Sequence[Polygon],
     constraints: Mapping[str, _Constraint],
+    *,
     size: float | None,
+    sizing: "MeshSizing | None",
+    minimum_quality: float | None,
     tolerance: float | None,
 ) -> MeshResult:
     """Imprint the domains, mesh the plate, and verify the named mesh entities."""
@@ -84,7 +88,7 @@ def mesh_plate(
         session.model.occ.synchronize()
 
     _orient_surfaces(session, plane.normal)
-    result = session.mesh_surface(size=size)
+    result = session.mesh_surface(size=size, sizing=sizing, minimum_quality=minimum_quality)
     measurements = {name: shape if isinstance(shape, Point) else projected[name] for name, shape in constraints.items()}
     _verify_plate(result, outer, openings, measurements, plane.normal, tolerance)
     _verify_locations(result, footprints, frame, tolerance)

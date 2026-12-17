@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from compas.geometry import Polygon
+from compas_gmsh import MeshSizing
 from compas_gmsh import MeshingSession
 from compas_gmsh import mesh_volume
 
@@ -87,6 +88,16 @@ def test_bearing_patch_must_be_wholly_on_the_exterior(solid_step: Path, position
     foot = Polygon.from_rectangle(position, 1, 1)
     with pytest.raises(ValueError, match="'bearing'"):
         mesh_volume(solid_step, size=0.4, constraints={"bearing": foot})
+
+
+def test_bearing_patch_can_drive_local_volume_sizing(solid_step: Path) -> None:
+    footprint = Polygon.from_rectangle([0.5, 0.5, 1], 1, 1)
+    uniform = mesh_volume(solid_step, size=0.5, constraints={"bearing": footprint})
+    sizing = MeshSizing(0.5, crease_angle=None, elements_per_circle=0, local_sizes={"bearing": 0.18})
+    refined = mesh_volume(solid_step, sizing=sizing, minimum_quality=0.05, constraints={"bearing": footprint})
+
+    assert len(refined.facet_sides("bearing")) > 2 * len(uniform.facet_sides("bearing"))
+    assert refined.quality is not None and refined.quality.minimum_shape == 0.05
 
 
 def test_imprinted_solids_share_interface_nodes_and_opposite_facet_sides() -> None:

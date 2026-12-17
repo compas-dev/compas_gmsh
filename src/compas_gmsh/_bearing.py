@@ -23,9 +23,18 @@ from .result import MeshResult
 
 if TYPE_CHECKING:
     from .session import MeshingSession
+    from .sizing import MeshSizing
 
 
-def mesh_with_bearing_patches(session: "MeshingSession", constraints: Mapping[str, Polygon], size: float | None, tolerance: float | None) -> MeshResult:
+def mesh_with_bearing_patches(
+    session: "MeshingSession",
+    constraints: Mapping[str, Polygon],
+    *,
+    size: float | None,
+    sizing: "MeshSizing | None",
+    minimum_quality: float | None,
+    tolerance: float | None,
+) -> MeshResult:
     """Mesh solids and verify their named bearing facets against the footprints."""
     tolerance = TOL.absolute if tolerance is None else tolerance
     if not isfinite(tolerance) or tolerance <= 0.0:
@@ -49,7 +58,7 @@ def mesh_with_bearing_patches(session: "MeshingSession", constraints: Mapping[st
         entities[name] = [(2, session.add_polygon(Polygon(points)))]
 
     session.imprint(solids, entities)
-    result = session.mesh_volume(size=size)
+    result = session.mesh_volume(size=size, sizing=sizing, minimum_quality=minimum_quality)
     for name, (frame, polygon) in patches.items():
         _verify_bearing_patch(result, name, frame, polygon, tolerance)
     return result
