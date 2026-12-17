@@ -1,4 +1,4 @@
-# pyright: strict, reportUnknownMemberType=false
+# pyright: strict, reportUnknownMemberType=false, reportMissingTypeStubs=false
 
 """Build and verify conforming planar geometry with the native OCC model."""
 
@@ -10,7 +10,13 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 import numpy as np
+from shapely.geometry import LineString as PlanarLine
+from shapely.geometry import MultiPoint
+from shapely.geometry import Point as PlanarPoint
+from shapely.geometry import Polygon as PlanarPolygon
+from shapely.geometry.base import BaseGeometry
 
+from compas.geometry import Frame
 from compas.geometry import Line
 from compas.geometry import Plane
 from compas.geometry import Point
@@ -52,19 +58,22 @@ def mesh_plate(
         opening = Polygon(_project(hole.points, plane, tolerance, description))
         _area_vector(opening, description)
         openings.append(opening)
-    plate = (2, session.add_polygon(outer))
-    tools: list[_DimTag] = [(2, session.add_polygon(opening)) for opening in openings]
-    projected: dict[str, _Constraint] = {}
-    tool_indices: dict[str, range] = {}
-
+    projected: dict[str, Point | Polygon | Polyline] = {}
     for name, geometry in constraints.items():
         if not name.strip() or "\0" in name:
             raise ValueError("Each constraint needs a nonempty name without null characters.")
-        shape, entities = _add_constraint(session, name, geometry, plane, tolerance)
+        projected[name] = _project_constraint(name, geometry, plane, tolerance)
+
+    frame = Frame.from_plane(plane)
+    footprints = _check_footprints(outer, openings, projected, frame, tolerance)
+    plate = (2, session.add_polygon(outer))
+    tools: list[_DimTag] = [(2, session.add_polygon(opening)) for opening in openings]
+    tool_indices: dict[str, range] = {}
+    for name, shape in projected.items():
+        entities = _add_constraint(session, shape)
         # The first entry of the fragment map belongs to the plate itself.
         tool_indices[name] = range(len(tools) + 1, len(tools) + len(entities) + 1)
         tools.extend(entities)
-        projected[name] = shape
 
     if tools:
         _partition_plate(session, plate, tools, len(openings), tool_indices)
@@ -73,8 +82,60 @@ def mesh_plate(
 
     _orient_surfaces(session, plane.normal)
     result = session.mesh_surface(size=size)
-    _verify_plate(result, outer, openings, projected, plane.normal, tolerance)
+    measurements = {name: shape if isinstance(shape, Point) else projected[name] for name, shape in constraints.items()}
+    _verify_plate(result, outer, openings, measurements, plane.normal, tolerance)
+    _verify_locations(result, footprints, frame, tolerance)
     return result
+
+
+def _xy(point: Point, frame: Frame) -> tuple[float, float]:
+    offset = point - frame.point
+    return offset.dot(frame.xaxis), offset.dot(frame.yaxis)
+
+
+def _check_footprints(
+    outline: Polygon, holes: Sequence[Polygon], constraints: Mapping[str, Point | Polygon | Polyline], frame: Frame, tolerance: float
+) -> dict[str, BaseGeometry]:
+    def polygon_xy(polygon: Polygon) -> PlanarPolygon:
+        return PlanarPolygon([_xy(point, frame) for point in polygon.points])
+
+    domain: BaseGeometry = polygon_xy(outline)
+    if not domain.is_valid:
+        raise ValueError("The plate outline must be a simple polygon.")
+
+    for index, hole in enumerate(holes, start=1):
+        opening = polygon_xy(hole)
+        if not opening.is_valid or not domain.buffer(tolerance).covers(opening):
+            raise ValueError(f"Opening {index} must be a simple polygon contained by the plate with a disjoint interior from other openings.")
+        domain = domain.difference(opening)
+
+    coverage = domain.buffer(tolerance)
+    footprints: dict[str, BaseGeometry] = {}
+    for name, shape in constraints.items():
+        if isinstance(shape, Point):
+            footprint: BaseGeometry = PlanarPoint(_xy(shape, frame))
+        elif isinstance(shape, Polygon):
+            footprint = polygon_xy(shape)
+        else:
+            footprint = PlanarLine([_xy(point, frame) for point in shape.points])
+
+        if not footprint.is_valid or not coverage.covers(footprint):
+            raise ValueError(f"Constraint {name!r} must lie entirely on the meshed plate.")
+        footprints[name] = footprint
+
+    return footprints
+
+
+def _verify_locations(result: MeshResult, footprints: Mapping[str, BaseGeometry], frame: Frame, tolerance: float) -> None:
+    axes = np.asarray([list(frame.xaxis), list(frame.yaxis)])
+    origin = np.asarray(list(frame.point))
+    for name, footprint in footprints.items():
+        group = result.sets[name]
+        if group.dimension == 0:
+            continue  # The three-dimensional point distance is checked separately.
+        points = (result.nodes[group.nodes] - origin) @ axes.T
+        if not footprint.buffer(tolerance).covers(MultiPoint(points)):
+            raise RuntimeError(f"Constraint {name!r} has mesh nodes outside its geometry tolerance.")
 
 
 def _area_vector(polygon: Polygon, description: str) -> Vector:
@@ -97,24 +158,31 @@ def _project(points: Sequence[Point], plane: Plane, tolerance: float, descriptio
     return projected
 
 
-def _add_constraint(session: "MeshingSession", name: str, geometry: _Constraint, plane: Plane, tolerance: float) -> tuple[_Constraint, list[_DimTag]]:
+def _project_constraint(name: str, geometry: _Constraint, plane: Plane, tolerance: float) -> Point | Polygon | Polyline:
     description = f"Constraint {name!r}"
-    occ = session.model.occ
     if isinstance(geometry, Point):
         (point,) = _project([geometry], plane, tolerance, description)
-        return geometry, [(0, cast(int, occ.add_point(point.x, point.y, point.z)))]
+        return point
 
     if isinstance(geometry, Polygon):
         polygon = Polygon(_project(geometry.points, plane, tolerance, description))
         _area_vector(polygon, description)
-        return polygon, [(2, session.add_polygon(polygon))]
+        return polygon
 
     points = _project([geometry.start, geometry.end] if isinstance(geometry, Line) else geometry.points, plane, tolerance, description)
     if len(points) < 2 or any(start.distance_to_point(end) <= tolerance for start, end in pairwise(points)):
         raise ValueError(f"{description} must have segments longer than the geometry tolerance.")
-    tags = [cast(int, occ.add_point(point.x, point.y, point.z)) for point in points]
-    edges = [(1, cast(int, occ.add_line(start, end))) for start, end in pairwise(tags)]
-    return Polyline(points), edges
+    return Polyline(points)
+
+
+def _add_constraint(session: "MeshingSession", geometry: Point | Polygon | Polyline) -> list[_DimTag]:
+    occ = session.model.occ
+    if isinstance(geometry, Point):
+        return [(0, cast(int, occ.add_point(geometry.x, geometry.y, geometry.z)))]
+    if isinstance(geometry, Polygon):
+        return [(2, session.add_polygon(geometry))]
+    tags = [cast(int, occ.add_point(point.x, point.y, point.z)) for point in geometry.points]
+    return [(1, cast(int, occ.add_line(start, end))) for start, end in pairwise(tags)]
 
 
 def _partition_plate(session: "MeshingSession", plate: _DimTag, tools: list[_DimTag], opening_count: int, tool_indices: Mapping[str, range]) -> None:

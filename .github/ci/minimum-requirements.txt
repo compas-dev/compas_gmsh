@@ -2,4 +2,5 @@
 compas==3.0.0
 gmsh==4.13.1
 numpy==1.26.0
+shapely==2.1.0
 pytest>=8

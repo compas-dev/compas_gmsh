@@ -29,6 +29,7 @@ dependencies = [
     "compas>=3,<4",
     "gmsh>=4.13.1,<5",
     "numpy>=1.26",
+    "shapely>=2.1",
 ]
 
 [project.optional-dependencies]

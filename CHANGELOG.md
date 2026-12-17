@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added `mesh_surface`, `mesh_volume`, and `MeshingSession` for finite element meshing.
 * Added a shared mesh result with typed connectivity and named physical groups.
 * Added polygonal openings and conforming point, line, and area constraints for planar plate meshes.
+* Added planar footprint validation against the requested tolerance using Shapely.
 
 ### Changed
 

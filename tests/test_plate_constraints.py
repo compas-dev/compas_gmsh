@@ -105,3 +105,18 @@ def test_openings_with_overlapping_interiors_are_rejected() -> None:
     overlap = Polygon.from_rectangle([2, 1, 0], 2, 2)
     with pytest.raises(ValueError, match="Opening 2"):
         mesh_surface(plate, holes=[opening, overlap])
+
+
+@pytest.mark.parametrize("offset", [3e-9, 5e-8])
+def test_outside_constraint_is_rejected_even_within_occ_snap_distance(offset: float) -> None:
+    plate = Polygon.from_rectangle([0, 0, 0], 4, 4)
+    line = Line([0, -offset, 0], [4, -offset, 0])
+    with pytest.raises(ValueError, match="Constraint 'load'"):
+        mesh_surface(plate, constraints={"load": line}, tolerance=1e-9)
+
+
+def test_self_intersecting_footprint_is_rejected_before_meshing() -> None:
+    plate = Polygon.from_rectangle([0, 0, 0], 5, 4)
+    footprint = Polygon([[1, 1, 0], [3, 3, 0], [1, 3, 0], [4, 1, 0]])
+    with pytest.raises(ValueError, match="Constraint 'pressure'"):
+        mesh_surface(plate, constraints={"pressure": footprint})

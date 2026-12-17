@@ -13,6 +13,7 @@ EXPECTED_REQUIREMENTS = {
     "compas": SpecifierSet(">=3,<4"),
     "gmsh": SpecifierSet(">=4.13.1,<5"),
     "numpy": SpecifierSet(">=1.26"),
+    "shapely": SpecifierSet(">=2.1"),
 }
 
 

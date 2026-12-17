@@ -328,6 +328,7 @@ dependencies = [
     { name = "compas" },
     { name = "gmsh" },
     { name = "numpy" },
+    { name = "shapely" },
 ]
 
 [package.optional-dependencies]
@@ -380,6 +381,7 @@ requires-dist = [
     { name = "compas-viewer", marker = "extra == 'viz'", specifier = ">=3,<4" },
     { name = "gmsh", specifier = ">=4.13.1,<5" },
     { name = "numpy", specifier = ">=1.26" },
+    { name = "shapely", specifier = ">=2.1" },
 ]
 provides-extras = ["viz"]
 
