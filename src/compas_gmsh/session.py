@@ -5,6 +5,8 @@
 import os
 import tempfile
 from collections.abc import Iterable
+from collections.abc import Mapping
+from collections.abc import Sequence
 from math import isfinite
 from pathlib import Path
 from threading import Lock
@@ -18,8 +20,12 @@ import gmsh
 import numpy as np
 
 from compas.geometry import Brep
+from compas.geometry import Line
+from compas.geometry import Point
 from compas.geometry import Polygon
+from compas.geometry import Polyline
 
+from ._plate import mesh_plate
 from .result import Coordinates
 from .result import ElementBlock
 from .result import Indices
@@ -213,23 +219,56 @@ class MeshingSession:
         return _extract_mesh(model, dimension)
 
 
-def mesh_surface(geometry: Polygon | Brep | str | os.PathLike[str], *, size: float | None = None) -> MeshResult:
+def mesh_surface(
+    geometry: Polygon | Brep | str | os.PathLike[str],
+    *,
+    size: float | None = None,
+    holes: Sequence[Polygon] = (),
+    constraints: Mapping[str, Point | Line | Polyline | Polygon] | None = None,
+    tolerance: float | None = None,
+) -> MeshResult:
     """Generate a finite element mesh of a planar or curved surface.
 
     Parameters
     ----------
     geometry
-        A planar COMPAS polygon, a surface BRep with a STEP exporter,
+        A simple planar COMPAS polygon, a surface BRep with a STEP exporter,
         or a path to a STEP file containing surfaces.
     size
         Optional upper bound on Gmsh's target size in geometry units.
+    holes
+        Polygonal openings in a planar polygon input. They must be contained
+        by the outline and have disjoint interiors.
+    constraints
+        Named points, lines, polylines, or polygonal patches on a planar
+        polygon input. Each constraint must lie entirely on the plate.
+        Its mesh entities are available under the same name in `result.sets`.
+    tolerance
+        Absolute length tolerance for planar geometry and constraint coverage.
+        Defaults to the COMPAS absolute tolerance. Inputs near the plate plane
+        within this tolerance are projected onto it.
 
     Returns
     -------
     MeshResult
-        The surface mesh and its lower-dimensional elements.
+        The surface mesh and its lower-dimensional elements, including the
+        named sets for prescribed constraints.
+
+    Raises
+    ------
+    ValueError
+        If a constraint or opening is outside the supported planar domain,
+        or if planar meshing options are given with a BRep or STEP input.
+    RuntimeError
+        If Gmsh's result does not conform to the prescribed domains.
 
     """
+    if holes or constraints or tolerance is not None:
+        if not isinstance(geometry, Polygon):
+            raise ValueError("Supply a planar COMPAS Polygon when using openings, constraints, or a geometry tolerance.")
+        with MeshingSession() as session:
+            return mesh_plate(session, geometry, holes, constraints or {}, size, tolerance)
+
     with MeshingSession() as session:
         if isinstance(geometry, Polygon):
             session.add_polygon(geometry)

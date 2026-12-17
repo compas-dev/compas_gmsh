@@ -1,12 +1,14 @@
 """Headless smoke test for an installed distribution."""
 
+from compas.geometry import Point
 from compas.geometry import Polygon
 from compas_gmsh import MeshingSession
 from compas_gmsh import mesh_surface
 
 plate = Polygon.from_rectangle([0.0, 0.0, 0.0], 1.0, 1.0)
-surface = mesh_surface(plate, size=0.25)
+surface = mesh_surface(plate, size=0.25, constraints={"load": Point(0.5, 0.5, 0.0)})
 assert surface.to_mesh().number_of_faces() > 0
+assert len(surface.sets["load"].nodes) == 1
 
 with MeshingSession("installed-wheel") as session:
     session.model.occ.add_box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)

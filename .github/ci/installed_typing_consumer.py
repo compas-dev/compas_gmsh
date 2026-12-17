@@ -10,6 +10,7 @@ import numpy as np
 import numpy.typing as npt
 
 from compas.datastructures import Mesh
+from compas.geometry import Point
 from compas.geometry import Polygon
 from compas_gmsh import ElementBlock
 from compas_gmsh import MeshResult
@@ -20,7 +21,7 @@ from compas_gmsh import mesh_volume
 
 def consume(plate: Polygon, step: Path) -> None:
     """Consume representative public return types without source access."""
-    surface = assert_type(mesh_surface(plate), MeshResult)
+    surface = assert_type(mesh_surface(plate, constraints={"load": Point(0.5, 0.5, 0.0)}), MeshResult)
     assert_type(surface.to_mesh(), Mesh)
     assert_type(surface.nodes, npt.NDArray[np.float64])
     assert_type(surface.node_tags, npt.NDArray[np.uint64])

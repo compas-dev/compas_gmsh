@@ -19,6 +19,43 @@ includes boundary elements alongside the plate triangles. `result.node_tags`
 gives the native Gmsh tag for each node row. `to_mesh()` converts
 first-order triangular and quadrilateral surface results to a COMPAS `Mesh`.
 
+## Mesh a plate with load and support domains
+
+Use `holes` for polygonal openings and `constraints` for named regions on a
+planar COMPAS `Polygon`. Points become mesh nodes. Lines and polylines become
+chains of element edges. Polygonal patches contain whole surface elements.
+Crossing constraints share the mesh nodes at their intersections. Names carry
+over to `result.sets` when the regions are split by the mesher.
+
+```python
+from compas.geometry import Line, Point, Polygon
+from compas_gmsh import mesh_surface
+
+plate = Polygon.from_rectangle([0, 0, 0], 8, 6)
+opening = Polygon.from_rectangle([1, 1, 0], 1, 1)
+footprint = Polygon.from_rectangle([4, 2, 0], 2, 2)
+mesh = mesh_surface(
+    plate,
+    size=0.4,
+    holes=[opening],
+    constraints={
+        "point_load": Point(3.5, 4, 0),
+        "line_support": Line([3, 3, 0], [7, 3, 0]),
+        "pressure": footprint,
+    },
+)
+
+(load_node,) = mesh.sets["point_load"].nodes
+for block_index, rows in mesh.sets["pressure"].elements.items():
+    pressure_faces = mesh.element_blocks[block_index].connectivity[rows]
+```
+
+The plate outline determines the surface orientation. Constraints may touch or
+follow the plate or opening boundaries and must be fully covered by the modeled
+plate. The caller supplies the pressure footprint and assigns the load values in
+the FE model. Mesh indices belong to an individual result, so use the names to
+retrieve the sets again after remeshing.
+
 ## Mesh a solid
 
 Pass a STEP path or a COMPAS BRep to `mesh_volume()`. A BRep needs a working
