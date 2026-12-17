@@ -2,10 +2,7 @@ from pathlib import Path
 
 import gmsh
 import numpy as np
-from compas.geometry import Box
-from compas.geometry import Frame
 from compas_gmsh.models import Model
-from compas_gmsh.models import ShapeModel
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -62,18 +59,25 @@ def test_occ_solid_generates_tetrahedra() -> None:
         model.destroy()
 
 
-def test_boolean_operation_returns_volume_entities() -> None:
-    model = ShapeModel(name="boolean")
+def test_mesh_conforms_to_inset_surface() -> None:
+    model = Model(name="inset-surface")
     try:
-        first = model.add_box(Box(1.0))
-        second = model.add_box(Box(1.0, frame=Frame([0.5, 0.0, 0.0])))
+        plate = model.occ.add_rectangle(0.0, 0.0, 0.0, 1.0, 1.0)
+        patch = model.occ.add_rectangle(0.25, 0.25, 0.0, 0.5, 0.5)
+        model.occ.fragment([(2, plate)], [(2, patch)])
+        model.generate_mesh(2)
 
-        result = model.boolean_intersection([first], [second])
-        model.synchronize()
+        first, second = model.surfaces
+        first_boundary = model.model.get_boundary([(2, first)], oriented=False)
+        second_boundary = model.model.get_boundary([(2, second)], oriented=False)
+        shared_curves = set(first_boundary).intersection(second_boundary)
+        assert len(shared_curves) == 4
 
-        assert result
-        assert all(dimension == 3 for dimension, _ in result)
-        assert model.volumes
+        shared_nodes = {node for _, curve in shared_curves for node in model.curve_vertices(curve)}
+        first_nodes = set(model.surface_vertices(first))
+        second_nodes = set(model.surface_vertices(second))
+        assert shared_nodes
+        assert first_nodes & second_nodes == shared_nodes
     finally:
         model.destroy()
 

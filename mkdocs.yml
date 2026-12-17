@@ -137,8 +137,6 @@ nav:
       - Models:
           - Model: api/compas_gmsh.models.Model.md
           - MeshModel: api/compas_gmsh.models.MeshModel.md
-          - ShapeModel: api/compas_gmsh.models.ShapeModel.md
-          - CSGModel: api/compas_gmsh.models.CSGModel.md
       - Mesh options: api/compas_gmsh.options.MeshOptions.md
   - Other:
       - License: license.md

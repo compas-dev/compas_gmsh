@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+* Removed the `ShapeModel` and `CSGModel` APIs for standalone solid modeling.
 * Removed the duplicate Conda Gmsh environment and the ambiguous GPL-3.0 wrapper license file.
 
 

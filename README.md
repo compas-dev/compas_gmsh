@@ -5,7 +5,7 @@
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/compas_gmsh.svg)](https://pypi.python.org/project/compas_gmsh)
 [![PyPI - Latest Release](https://img.shields.io/pypi/v/compas_gmsh.svg)](https://pypi.python.org/project/compas_gmsh)
 
-A COMPAS-friendly interface to the official Gmsh Python SDK.
+Finite element mesh generation for COMPAS using the official Gmsh Python SDK.
 
 ## Installation
 

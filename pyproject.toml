@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "compas_gmsh"
-description = "COMPAS wrapper for the Python bindings of Gmsh"
+description = "Finite element mesh generation for COMPAS using Gmsh"
 keywords = ["compas", "fea", "meshing", "gmsh"]
 authors = [{ name = "tom van mele", email = "tom.v.mele@gmail.com" }]
 license = "MIT"

@@ -1,8 +1,4 @@
-# ruff: noqa: F401
-
-from .model import Model
-from .shape import ShapeModel
 from .mesh import MeshModel
-from .csg import CSGModel
+from .model import Model
 
-__all__ = ["CSGModel", "MeshModel", "Model", "ShapeModel"]
+__all__ = ["MeshModel", "Model"]

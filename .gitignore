@@ -123,5 +123,3 @@ conda.recipe/
 __*.stp
 
 scripts/
-
-docs/examples/breps/booleans.iges
