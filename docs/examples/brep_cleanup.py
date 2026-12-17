@@ -2,9 +2,12 @@
 
 from compas.geometry import Box
 from compas.geometry import Brep
+from compas.geometry import Polygon
 from compas_gmsh import mesh_volume
 
 brep = Brep.from_box(Box(1.0))
-result = mesh_volume(brep)
+footprint = Polygon.from_rectangle([-0.25, -0.25, 0.5], 0.5, 0.5)
+result = mesh_volume(brep, constraints={"bearing": footprint})
 (tetrahedra,) = [block for block in result.element_blocks if block.dimension == 3]
 print(len(tetrahedra.connectivity))
+print(len(result.facet_sides("bearing")), "bearing facets")

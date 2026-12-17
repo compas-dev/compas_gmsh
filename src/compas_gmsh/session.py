@@ -25,6 +25,8 @@ from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Polyline
 
+from ._bearing import mesh_with_bearing_patches
+from ._imprint import imprint
 from ._plate import mesh_plate
 from .result import Coordinates
 from .result import ElementBlock
@@ -176,6 +178,37 @@ class MeshingSession:
         """
         return self._mesh(2, size)
 
+    def imprint(
+        self, domains: Sequence[tuple[int, int]], constraints: Mapping[str, Sequence[tuple[int, int]]] | None = None
+    ) -> dict[tuple[int, int], tuple[tuple[int, int], ...]]:
+        """Partition OCC domains and assign named constraints before meshing.
+
+        Parameters
+        ----------
+        domains
+        Dimension and tag pairs of surfaces or volumes to partition. The
+            domains can meet at their boundaries.
+        constraints
+            Names mapped to OCC entity pairs of one dimension per name.
+            Each entity must lie on or in the supplied domains. A surface
+            patch on a curved shell should already follow the shell geometry.
+
+        Returns
+        -------
+        dict[tuple[int, int], tuple[tuple[int, int], ...]]
+            Original domain entities mapped to their surviving fragments.
+            The constraints are registered as named physical groups.
+
+        Notes
+        -----
+        Use the returned tags for subsequent operations. OCC fragmentation
+        can change the input tags. Call this before assigning physical groups
+        or generating a mesh. Validation failures after fragmentation leave
+        the session's geometry modified.
+
+        """
+        return imprint(self.model, domains, constraints or {})
+
     def mesh_volume(self, *, size: float | None = None) -> MeshResult:
         """Generate a mesh of the solids in the session.
 
@@ -279,7 +312,9 @@ def mesh_surface(
         return session.mesh_surface(size=size)
 
 
-def mesh_volume(geometry: Brep | str | os.PathLike[str], *, size: float | None = None) -> MeshResult:
+def mesh_volume(
+    geometry: Brep | str | os.PathLike[str], *, size: float | None = None, constraints: Mapping[str, Polygon] | None = None, tolerance: float | None = None
+) -> MeshResult:
     """Generate a finite element mesh of a solid.
 
     Parameters
@@ -289,6 +324,13 @@ def mesh_volume(geometry: Brep | str | os.PathLike[str], *, size: float | None =
         containing solids.
     size
         Optional upper bound on Gmsh's target size in geometry units.
+    constraints
+        Named planar polygonal bearing patches on the exterior of the solid
+        model. Read the corresponding outward-oriented facets with
+        `result.facet_sides(name)`.
+    tolerance
+        Absolute length tolerance for bearing patch planarity and mesh
+        coverage. Defaults to the COMPAS absolute tolerance.
 
     Returns
     -------
@@ -301,6 +343,8 @@ def mesh_volume(geometry: Brep | str | os.PathLike[str], *, size: float | None =
             session.import_step(geometry)
         else:
             session.import_brep(geometry)
+        if constraints:
+            return mesh_with_bearing_patches(session, constraints, size, tolerance)
         return session.mesh_volume(size=size)
 
 

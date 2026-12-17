@@ -45,6 +45,9 @@ def verify_wheel(wheel: Path) -> None:
         names = set(archive.namelist())
         required = {
             "compas_gmsh/__init__.py",
+            "compas_gmsh/_bearing.py",
+            "compas_gmsh/_imprint.py",
+            "compas_gmsh/_planar.py",
             "compas_gmsh/_plate.py",
             "compas_gmsh/result.py",
             "compas_gmsh/session.py",
@@ -85,6 +88,9 @@ def verify_sdist(sdist: Path) -> None:
         f"{root}/README.md",
         f"{root}/pyproject.toml",
         f"{root}/src/compas_gmsh/__init__.py",
+        f"{root}/src/compas_gmsh/_bearing.py",
+        f"{root}/src/compas_gmsh/_imprint.py",
+        f"{root}/src/compas_gmsh/_planar.py",
         f"{root}/src/compas_gmsh/_plate.py",
         f"{root}/src/compas_gmsh/result.py",
         f"{root}/src/compas_gmsh/session.py",

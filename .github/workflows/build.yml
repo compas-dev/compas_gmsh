@@ -49,7 +49,9 @@ jobs:
       - name: Run headless documentation examples
         run: |
           uv run python docs/examples/plate.py
+          uv run python docs/examples/curved_shell.py
           uv run python docs/examples/tets.py
+          uv run python docs/examples/bearing.py
 
   minimum-runtime:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"

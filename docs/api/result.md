@@ -5,3 +5,5 @@
 ::: compas_gmsh.ElementBlock
 
 ::: compas_gmsh.MeshSet
+
+::: compas_gmsh.FacetSide

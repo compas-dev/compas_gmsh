@@ -1,4 +1,5 @@
 from .result import ElementBlock
+from .result import FacetSide
 from .result import MeshResult
 from .result import MeshSet
 from .session import MeshingSession
@@ -12,4 +13,4 @@ __email__ = "van.mele@arch.ethz.ch"
 __version__ = "0.4.6"
 
 
-__all__ = ["ElementBlock", "MeshResult", "MeshSet", "MeshingSession", "mesh_surface", "mesh_volume"]
+__all__ = ["ElementBlock", "FacetSide", "MeshResult", "MeshSet", "MeshingSession", "mesh_surface", "mesh_volume"]

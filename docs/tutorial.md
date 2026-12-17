@@ -56,6 +56,18 @@ plate. The caller supplies the pressure footprint and assigns the load values in
 the FE model. Mesh indices belong to an individual result, so use the names to
 retrieve the sets again after remeshing.
 
+## Imprint constraints on a curved shell
+
+Create or import the shell and its constraints as OCC entities in a `MeshingSession`.
+Use `session.imprint(domains, constraints)` before meshing. Both arguments use
+Gmsh dimension and tag pairs. Curves and patches must follow the actual shell
+geometry. The method resolves the new entity tags after fragmentation and
+registers each named group for use through `result.sets`.
+
+The [cylindrical shell example](examples/curved_shell.py) imprints a point and an
+arc together with a cylindrical pressure patch. The point and arc meet at a
+shared mesh node.
+
 ## Mesh a solid
 
 Pass a STEP path or a COMPAS BRep to `mesh_volume()`. A BRep needs a working
@@ -70,6 +82,32 @@ for block in result.element_blocks:
     if block.dimension == 3:
         print(block.name, len(block.connectivity))
 ```
+
+## Apply a bearing patch to a solid boundary
+
+Pass a mapping of names to planar COMPAS polygons in `constraints`. Each
+polygon must lie on the exterior of the solid. `facet_sides()` gives the
+element-block and row indices of each facet and its owning tetrahedron. The
+node order gives a normal pointing away from the owning tetrahedron, regardless
+of the polygon's winding.
+
+```python
+from compas.geometry import Polygon
+from compas_gmsh import mesh_volume
+
+footprint = Polygon.from_rectangle([0.5, 0.5, 1.0], 1.0, 1.0)
+result = mesh_volume("block.step", size=0.35, constraints={"bearing": footprint})
+for side in result.facet_sides("bearing"):
+    block_index, cell_row = side.cell
+    cell = result.element_blocks[block_index].connectivity[cell_row]
+    facet_points = result.nodes[list(side.nodes)]
+```
+
+The [STEP bearing example](examples/bearing.py) builds the input solid and
+runs the full workflow. For adjacent solids, imprint the volumes together
+before meshing and tag their shared CAD surface as a physical group. Its
+facets share the same nodes and have two sides, each oriented outward from
+its own cell. This lets the FE adapter select the required side by cell.
 
 ## Access the native Gmsh model
 

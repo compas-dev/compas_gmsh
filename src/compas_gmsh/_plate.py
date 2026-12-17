@@ -23,11 +23,14 @@ from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Polyline
 from compas.geometry import Vector
-from compas.geometry import normal_polygon
 from compas.tolerance import TOL
 from compas.topology import connected_components
 from compas.topology import vertex_adjacency_from_edges
 
+from ._imprint import attached_entities
+from ._planar import area_vector as _area_vector
+from ._planar import local_xy as _xy
+from ._planar import project_points as _project
 from .result import MeshResult
 
 if TYPE_CHECKING:
@@ -88,11 +91,6 @@ def mesh_plate(
     return result
 
 
-def _xy(point: Point, frame: Frame) -> tuple[float, float]:
-    offset = point - frame.point
-    return offset.dot(frame.xaxis), offset.dot(frame.yaxis)
-
-
 def _check_footprints(
     outline: Polygon, holes: Sequence[Polygon], constraints: Mapping[str, Point | Polygon | Polyline], frame: Frame, tolerance: float
 ) -> dict[str, BaseGeometry]:
@@ -136,26 +134,6 @@ def _verify_locations(result: MeshResult, footprints: Mapping[str, BaseGeometry]
         points = (result.nodes[group.nodes] - origin) @ axes.T
         if not footprint.buffer(tolerance).covers(MultiPoint(points)):
             raise RuntimeError(f"Constraint {name!r} has mesh nodes outside its geometry tolerance.")
-
-
-def _area_vector(polygon: Polygon, description: str) -> Vector:
-    if len(polygon.points) < 3:
-        raise ValueError(f"{description} must enclose a nonzero area.")
-    x, y, z = normal_polygon(polygon.points, unitized=False)
-    normal = Vector(x, y, z)
-    if not isfinite(normal.length) or normal.length == 0.0:
-        raise ValueError(f"{description} must enclose a nonzero area.")
-    return normal
-
-
-def _project(points: Sequence[Point], plane: Plane, tolerance: float, description: str) -> list[Point]:
-    projected: list[Point] = []
-    for point in points:
-        offset = (point - plane.point).dot(plane.normal)
-        if not isfinite(offset) or abs(offset) > tolerance:
-            raise ValueError(f"{description} must lie within the geometry tolerance of the plate plane.")
-        projected.append(point + plane.normal * -offset)
-    return projected
 
 
 def _project_constraint(name: str, geometry: _Constraint, plane: Plane, tolerance: float) -> Point | Polygon | Polyline:
@@ -204,15 +182,7 @@ def _partition_plate(session: "MeshingSession", plate: _DimTag, tools: list[_Dim
         model.occ.remove(sorted(removed), recursive=True)
     model.occ.synchronize()
 
-    # Walk the surface boundaries and embeddings to include points at intersections.
-    on_plate = set(faces)
-    for face in faces:
-        on_plate.update(cast(list[_DimTag], model.get_boundary([face], oriented=False)))
-        on_plate.update(cast(list[_DimTag], model.mesh.get_embedded(*face)))
-    for edge in tuple(on_plate):
-        if edge[0] == 1:
-            on_plate.update(cast(list[_DimTag], model.get_boundary([edge], oriented=False)))
-            on_plate.update(cast(list[_DimTag], model.mesh.get_embedded(*edge)))
+    on_plate = attached_entities(model, faces)
 
     for name, indices in tool_indices.items():
         entities = {entity for index in indices for entity in fragments[index]}

@@ -3,7 +3,9 @@
 ## Headless meshing
 
 - [`plate.py`](examples/plate.py) meshes a plate with an opening and named load and support domains.
+- [`curved_shell.py`](examples/curved_shell.py) imprints a point, an arc, and a curved patch into a cylindrical shell.
 - [`tets.py`](examples/tets.py) generates a tetrahedral solid mesh.
+- [`bearing.py`](examples/bearing.py) imprints an exterior bearing patch on a STEP solid and reports the oriented facets and their owners.
 - [`brep_cleanup.py`](examples/brep_cleanup.py) demonstrates deterministic cleanup for BRep import.
 
 ## COMPAS Desktop

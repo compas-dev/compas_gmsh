@@ -13,6 +13,7 @@ from compas.datastructures import Mesh
 from compas.geometry import Point
 from compas.geometry import Polygon
 from compas_gmsh import ElementBlock
+from compas_gmsh import FacetSide
 from compas_gmsh import MeshResult
 from compas_gmsh import MeshSet
 from compas_gmsh import mesh_surface
@@ -25,8 +26,9 @@ def consume(plate: Polygon, step: Path) -> None:
     assert_type(surface.to_mesh(), Mesh)
     assert_type(surface.nodes, npt.NDArray[np.float64])
     assert_type(surface.node_tags, npt.NDArray[np.uint64])
-    volume = assert_type(mesh_volume(step), MeshResult)
+    volume = assert_type(mesh_volume(step, constraints={"bearing": plate}), MeshResult)
     assert_type(volume.element_blocks, tuple[ElementBlock, ...])
     assert_type(volume.element_blocks[0].connectivity, npt.NDArray[np.intp])
     assert_type(volume.sets, Mapping[str, MeshSet])
     assert_type(volume.sets["load"].elements, Mapping[int, npt.NDArray[np.intp]])
+    assert_type(volume.facet_sides("bearing"), tuple[FacetSide, ...])
