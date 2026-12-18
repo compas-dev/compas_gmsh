@@ -33,7 +33,7 @@ convergence of the quantities of interest.
 
 The screenshots show the reference cases from the
 [benchmark Viewer script](examples/viewer/mesh_benchmark.py). Run it in the
-[COMPAS Desktop environment](examples.md#run-the-viewer-examples).
+[COMPAS Desktop environment](examples/index.md#run-the-viewer-examples).
 
 ### Constrained plate
 
@@ -94,3 +94,15 @@ the requested size. The cylinder's median bearing edge length fell from 0.100
 to 0.033 with local refinement. Stronger optimization improved the cylinder's
 shape p05 from 0.505 to 0.666 at the same bearing resolution. For the million
 hexahedra, quality measurement took about three quarters of the total time.
+
+## Headless script
+
+```{.python title="mesh_benchmark.py"}
+--8<-- "docs/examples/mesh_benchmark.py"
+```
+
+## COMPAS Desktop script
+
+```{.python title="viewer/mesh_benchmark.py"}
+--8<-- "docs/examples/viewer/mesh_benchmark.py"
+```

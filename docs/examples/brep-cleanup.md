@@ -1,0 +1,31 @@
+# BRep import and cleanup
+
+Pass a COMPAS BRep directly to `mesh_volume()`. The wrapper exchanges the
+geometry through a temporary STEP file and finalizes Gmsh before returning.
+The Viewer displays the original BRep, the detached mesh, and the tetrahedra
+that own the bearing facets.
+
+[![Original BRep beside the imported tetrahedral mesh with a bearing patch and its owning cells](../assets/images/viewer/brep_cleanup.png)](../assets/images/viewer/brep_cleanup.png)
+
+Run both scripts in a Python environment with `compas_occ` and its Open CASCADE
+bindings installed.
+
+## Headless script
+
+```sh
+python docs/examples/brep_cleanup.py
+```
+
+```{.python title="brep_cleanup.py"}
+--8<-- "docs/examples/brep_cleanup.py"
+```
+
+## COMPAS Desktop script
+
+```sh
+python docs/examples/viewer/brep_cleanup.py
+```
+
+```{.python title="viewer/brep_cleanup.py"}
+--8<-- "docs/examples/viewer/brep_cleanup.py"
+```

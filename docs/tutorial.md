@@ -137,7 +137,7 @@ surface mesh. With `family="mixed"`, Gmsh recombines triangles where it can
 and can return both triangles and quads. The named sets and planar footprint
 checks work with either family.
 
-Hexagons are six-sided surface polygons. The [element families example](examples.md)
+Hexagons are six-sided surface polygons. The [element families example](examples/element-families.md)
 includes a COMPAS hexagonal tiling beside the Gmsh surface meshes. In the
 volume API, `family="hex"` selects hexahedra, which are cells with six
 quadrilateral faces.

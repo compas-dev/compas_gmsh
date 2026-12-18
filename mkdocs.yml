@@ -132,8 +132,17 @@ nav:
   - Introduction: index.md
   - Installation: installation.md
   - Tutorial: tutorial.md
-  - Examples: examples.md
-  - Mesh benchmarks: benchmarks.md
+  - Examples:
+      - Overview: examples/index.md
+      - Element families: examples/element-families.md
+      - Constrained plate: examples/plate.md
+      - Curved shell: examples/curved-shell.md
+      - Volume mesh of a box: examples/volume-box.md
+      - Swept solid: examples/layered-solid.md
+      - Bearing facets on a STEP solid: examples/bearing.md
+      - Feature-based mesh sizing: examples/feature-sizing.md
+      - BRep import and cleanup: examples/brep-cleanup.md
+      - Mesh benchmarks: benchmarks.md
   - API:
       - Meshing: api/meshing.md
       - Mesh result: api/result.md
