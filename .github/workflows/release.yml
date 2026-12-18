@@ -47,7 +47,7 @@ jobs:
         with:
           name: verified-python-package-distributions
           path: ${{ runner.temp }}/dist
-      - uses: pypa/gh-action-pypi-publish@v1.14.2
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           packages-dir: ${{ runner.temp }}/dist
 
