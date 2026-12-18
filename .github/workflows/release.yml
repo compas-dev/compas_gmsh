@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: release
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   detect:
@@ -68,22 +68,9 @@ jobs:
 
   docs:
     needs: [detect, github-release]
-    runs-on: ubuntu-24.04
     permissions:
       contents: write
       pages: write
-    steps:
-      - name: Install Linux Gmsh loader dependency
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes libglu1-mesa
-      - uses: compas-dev/compas-actions/docs@v2.0.1
-        with:
-          deploy: "true"
-          github-token: ${{ github.token }}
-          version: ${{ needs.detect.outputs.version }}
-      # Pushes made with GITHUB_TOKEN do not start a branch-based Pages build.
-      - name: Request the GitHub Pages build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      version: ${{ needs.detect.outputs.version }}
