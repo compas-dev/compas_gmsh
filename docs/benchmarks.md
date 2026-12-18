@@ -31,8 +31,8 @@ convergence of the quantities of interest.
 
 ## What to inspect
 
-The screenshots show the reference cases from the
-[benchmark Viewer script](examples/viewer/mesh_benchmark.py). Run it in the
+The screenshots show the reference cases from the [COMPAS Desktop script](#compas-desktop-script).
+Save that code block as `mesh_benchmark.py` and run it in the
 [COMPAS Desktop environment](examples/index.md#run-the-viewer-examples).
 
 ### Constrained plate
@@ -43,7 +43,7 @@ target because subdivision splits the initial elements. The script checks
 the point-load coordinates, the support-line length, and the pressure area.
 
 ```sh
-python docs/examples/viewer/mesh_benchmark.py --case plate --variant frontal
+python mesh_benchmark.py --case plate --variant frontal
 ```
 
 [![Source plate with an opening, point load, line support and pressure patch beside the reference triangle mesh](assets/images/viewer/benchmark_plate.png)](assets/images/viewer/benchmark_plate.png)
@@ -57,7 +57,7 @@ the worst shape score, and the median bearing-facet edge length. The script
 also checks that the bearing facets cover the unit-square footprint.
 
 ```sh
-python docs/examples/viewer/mesh_benchmark.py --case cylinder --variant local
+python mesh_benchmark.py --case cylinder --variant local
 ```
 
 [![Analytical cylinder beside the locally refined tetrahedral mesh and its amber bearing cells](assets/images/viewer/benchmark_cylinder.png)](assets/images/viewer/benchmark_cylinder.png)
@@ -69,7 +69,7 @@ dense run, giving exactly 8,000 and 1,000,000 cells. This isolates structured
 generation and quality-check costs on regular elements.
 
 ```sh
-python docs/examples/viewer/mesh_benchmark.py --case hex
+python mesh_benchmark.py --case hex
 ```
 
 [![Original box beside the exterior quads of its structured hexahedral mesh](assets/images/viewer/benchmark_hex.png)](assets/images/viewer/benchmark_hex.png)
@@ -103,6 +103,6 @@ hexahedra, quality measurement took about three quarters of the total time.
 
 ## COMPAS Desktop script
 
-```{.python title="viewer/mesh_benchmark.py"}
+```{.python title="mesh_benchmark.py"}
 --8<-- "docs/examples/viewer/mesh_benchmark.py"
 ```

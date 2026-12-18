@@ -20,9 +20,9 @@ uv run --locked python docs/examples/bearing.py
 ## COMPAS Desktop script
 
 ```sh
-python docs/examples/viewer/bearing.py
+python bearing.py
 ```
 
-```{.python title="viewer/bearing.py"}
+```{.python title="bearing.py"}
 --8<-- "docs/examples/viewer/bearing.py"
 ```

@@ -46,11 +46,12 @@ Choose an example to see its mesh, read the code, and run it with or without COM
 
 ## Run the Viewer examples
 
-Run the commands from the repository root. The headless examples use the
-[project environment](../installation.md#development). For the Viewer scripts,
-use a Python environment with `compas_gmsh`, `compas_desktop`, and the COMPAS
+Copy the complete COMPAS Desktop code block from any example into a `.py` file
+and run the command shown from the directory where you saved it. Each script
+creates its own geometry and mesh and opens the Viewer.
+
+Use a Python environment with `compas_gmsh`, `compas_desktop`, and the COMPAS
 version required by your Desktop installation. The curved shell Viewer and
 both BRep import scripts also require `compas_occ` with its Open CASCADE bindings.
-
-Keep the repository directory structure when running a Viewer script. It
-loads the corresponding headless script through the [shared Viewer helper](viewer/_meshes.py).
+The headless commands on the example pages use the
+[project environment](../installation.md#development) from the repository root.
