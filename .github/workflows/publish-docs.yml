@@ -1,0 +1,72 @@
+name: publish-docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Released package version to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: publish-docs
+      queue: max
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # A queued or rerun development build still starts from the tip of main.
+          ref: ${{ inputs.version != '' && github.sha || 'refs/heads/main' }}
+          persist-credentials: false
+      - name: Install Linux Gmsh loader dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+        with:
+          dependency-groups: docs
+      - name: Deploy versioned documentation with Mike
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCS_VERSION: ${{ inputs.version }}
+          UV_NO_SYNC: "1"
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh auth setup-git
+          pages_ref=$(git ls-remote --heads origin refs/heads/gh-pages)
+          if [[ -n "$pages_ref" ]]; then
+            git fetch --depth=1 origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          fi
+
+          # --update-aliases lets the first main build replace the old latest redirect.
+          uv run mike deploy --update-aliases --alias-type redirect "${DOCS_VERSION:-latest}"
+
+          # Use the greatest published release, including versions already on gh-pages.
+          stable_version=$(uv run mike list --json | jq -r '
+            map(.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")))
+            | sort_by(split(".") | map(tonumber)) | last // empty
+          ')
+          default_version=latest
+          if [[ -n "$stable_version" ]]; then
+            uv run mike alias --update-aliases --alias-type redirect "$stable_version" stable
+            default_version=stable
+          fi
+          uv run mike set-default "$default_version"
+          git push origin gh-pages
+
+          # Pushes made with GITHUB_TOKEN do not start a branch-based Pages build.
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
