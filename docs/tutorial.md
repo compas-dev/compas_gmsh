@@ -232,10 +232,31 @@ with a mesh convergence study for the response of interest.
 ## Access the native Gmsh model
 
 Use `MeshingSession` when you need to build geometry, establish physical
-groups, or configure meshing with native Gmsh calls. Gmsh state belongs to
-one session at a time. The geometry and mesh live inside the `with` block.
-The returned coordinates, connectivity, and named sets remain readable after
-the session closes.
+groups, or configure meshing with native Gmsh calls. The high-level
+`mesh_surface()` and `mesh_volume()` functions manage a session internally.
+
+### Why a context manager?
+
+Gmsh's Python API uses one runtime per process. Native calls share the current
+model and process-wide options. Geometry creation, constraint imprinting,
+and mesh generation need to work on that same live model.
+
+The `with` block gives those operations an explicit lifetime. On entry,
+`MeshingSession` initializes Gmsh and creates a fresh model. On exit, it
+finalizes Gmsh even if geometry setup or meshing raises an exception. This
+lets the next job start with a fresh runtime and default options.
+
+Only one managed session can be active per process. Entering a nested session
+or starting one while another library owns the Gmsh runtime raises
+`RuntimeError` and leaves the running job intact. Independent jobs can run
+in separate processes.
+
+Use the native model and mesh commands inside the block. The returned
+`MeshResult` owns its coordinates, connectivity, named sets, and quality
+measurements, so you can pass it to an FE backend or a Viewer after Gmsh has
+closed.
+
+### Build a model and read its named sets
 
 ```python
 from compas_gmsh import MeshingSession
