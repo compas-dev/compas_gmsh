@@ -18,6 +18,7 @@ The hexagonal tiling is a COMPAS polygon mesh. The named FEA constraints and Gms
 | [`bearing.py`](examples/bearing.py) | [`viewer/bearing.py`](examples/viewer/bearing.py) | Compare the box used to write the STEP solid and its bearing polygon with the amber facets and their owning tetrahedra. |
 | [`feature_sizing.py`](examples/feature_sizing.py) | [`viewer/feature_sizing.py`](examples/viewer/feature_sizing.py) | Compare the analytic cylinder and bearing polygon with the local element sizes around the rims, wall, and bearing patch. The terminal reports the minimum shape score. |
 | [`brep_cleanup.py`](examples/brep_cleanup.py) | [`viewer/brep_cleanup.py`](examples/viewer/brep_cleanup.py) | Compare the original BRep and bearing polygon with the mesh, bearing facets, and owning tetrahedra after Gmsh has finalized. |
+| [`mesh_benchmark.py`](examples/mesh_benchmark.py) | [`viewer/mesh_benchmark.py`](examples/viewer/mesh_benchmark.py) | Inspect the [mesh benchmark](benchmarks.md) geometries and reference meshes. |
 
 ## Desktop screenshots
 

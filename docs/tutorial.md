@@ -206,6 +206,9 @@ fields work with Gmsh's Delaunay, HXT, and Parallel Delaunay algorithms.
 
 ## Check element quality
 
+The [mesh benchmarks](benchmarks.md) show how to compare shape scores,
+constraint resolution, and timing across meshing methods.
+
 Every generated mesh has a `result.quality` report for its requested
 dimension. The report groups minimum Jacobian determinants and shape scores
 by element block, in the same row order as the block's Gmsh element tags.

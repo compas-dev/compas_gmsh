@@ -61,6 +61,7 @@ jobs:
           uv run python docs/examples/layered_solid.py --family prism
           uv run python docs/examples/bearing.py
           uv run python docs/examples/feature_sizing.py
+          uv run python docs/examples/mesh_benchmark.py --trials 1
 
   minimum-runtime:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"

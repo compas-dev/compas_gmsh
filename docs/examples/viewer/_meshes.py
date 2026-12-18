@@ -36,7 +36,7 @@ def add_source_group(scene: Scene, result: MeshResult) -> Group:
     return scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
 
 
-def add_constrained_shell(scene: Scene, result: MeshResult, name: str, *, parent: Group | None = None, triangle_color: str | None = None) -> None:
+def add_constrained_shell(scene: Scene, result: MeshResult, name: str, *, parent: Group | None = None, triangle_color: str | None = None, edge_width: float = 1.5) -> None:
     """Show the surface and its pressure, line support, and point load sets."""
     pressure = result.sets["pressure"].elements
     face_colors = ColorDict(default="CBD5E1")
@@ -59,7 +59,7 @@ def add_constrained_shell(scene: Scene, result: MeshResult, name: str, *, parent
 
     (load_node,) = result.sets["point_load"].nodes
     x, y, z = result.nodes[load_node]
-    scene.add(result.to_mesh(), parent=parent, name=name, face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
+    scene.add(result.to_mesh(), parent=parent, name=name, face_color=face_colors, edge_color=edge_colors, edge_width=edge_width, show_edges=True, show_vertices=False)
     scene.add(Point(x, y, z), parent=parent, name="Point load", color="C82F51", point_size=12)
 
 

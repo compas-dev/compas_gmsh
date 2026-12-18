@@ -133,6 +133,7 @@ nav:
   - Installation: installation.md
   - Tutorial: tutorial.md
   - Examples: examples.md
+  - Mesh benchmarks: benchmarks.md
   - API:
       - Meshing: api/meshing.md
       - Mesh result: api/result.md
