@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added element validity and shape reports with native element tags and a configurable shape threshold.
 * Added linear element family selection, quad recombination and subdivision, and structured hex meshing.
 * Added oriented facet ownership and COMPAS VolMesh conversion for linear tetrahedra, hexahedra, prisms, and pyramids.
+* Added COMPAS Desktop counterparts and screenshots for the headless examples.
 
 ### Changed
 

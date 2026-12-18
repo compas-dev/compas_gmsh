@@ -1,33 +1,33 @@
-"""Display a tetrahedral solid and its interior cells in COMPAS Desktop."""
+"""Display a meshed solid and its interior cells in COMPAS Desktop."""
 
+from _meshes import add_source_group
+from _meshes import load_example
 from compas_desktop import SceneDocument
 from compas_desktop import Viewer
 from compas_desktop import ViewerConfig
 from compas_desktop import ViewportConfig
 
-from compas.datastructures import VolMesh
 from compas.geometry import Translation
 from compas.scene import Scene
-from compas_gmsh import MeshingSession
+from compas.tolerance import TOL
 
-with MeshingSession("box") as session:
-    session.model.occ.add_box(0.0, 0.0, 0.0, 3.0, 2.0, 1.5)
-    result = session.mesh_volume(size=0.45)
+result, inputs = load_example("tets")
+volume = result.to_volmesh()
 
-(tetrahedra,) = [block for block in result.element_blocks if block.dimension == 3]
-# Gmsh's positively oriented tetrahedra give these outward face loops.
-cells = [[[b, c, d], [a, d, c], [a, b, d], [a, c, b]] for a, b, c, d in tetrahedra.connectivity.tolist()]
-volume = VolMesh.from_vertices_and_cells(result.nodes, cells)
-
-half_cells = [cell for cell in volume.cells() if volume.cell_centroid(cell).x < 1.5]
+x = result.nodes[:, 0]
+midpoint = float((x.min() + x.max()) / 2)
+half_cells = [cell for cell in volume.cells() if volume.cell_centroid(cell).x < midpoint - TOL.absolute]
 half_edges = [edge for cell in half_cells for edge in volume.cell_edges(cell)]
 
-scene = Scene("Tetrahedral solid")
+(cells,) = [block for block in result.element_blocks if block.dimension == 3]
+scene = Scene(f"Solid mesh · {cells.name}")
+source = add_source_group(scene, result)
+scene.add(inputs["box"], parent=source, name="Unmeshed box", color="83BDB8", show_edges=True, edge_color="3B7772", edge_width=1.5)
 scene.add(volume, name="Full solid", color="60A8BE", edge_color="284D59", edge_width=1)
 scene.add(
     volume,
     name="Cells in one half",
-    transformation=Translation.from_vector([4.7, 0, 0]),
+    transformation=Translation.from_vector([1.5, 0, 0]),
     cell_keys=half_cells,
     edge_keys=half_edges,
     show_faces=False,

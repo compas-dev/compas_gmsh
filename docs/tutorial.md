@@ -8,7 +8,6 @@ from compas_gmsh import mesh_surface
 
 plate = Polygon.from_rectangle([0.0, 0.0, 0.0], 1.0, 1.0)
 result = mesh_surface(plate, size=0.2)
-mesh = result.to_mesh()
 ```
 
 `size` is an upper bound on the Gmsh target size, in the geometry's length
@@ -16,8 +15,30 @@ units. Each row in `result.nodes` contains three coordinates. Each block in
 `result.element_blocks` contains the elements of one Gmsh type. Its connectivity
 uses zero-based indices into `result.nodes` in native Gmsh node order. The result
 includes boundary elements alongside the plate triangles. `result.node_tags`
-gives the native Gmsh tag for each node row. `to_mesh()` converts
-first-order triangular and quadrilateral surface results to a COMPAS `Mesh`.
+gives the native Gmsh tag for each node row.
+
+## Pass connectivity to an FE backend
+
+Use the coordinate array and the element blocks of the analysis dimension
+as the solver input. Keep the lower-dimensional blocks and named sets
+available for boundary conditions and loads.
+
+```python
+nodes = result.nodes
+connectivity_by_type = {block.element_type: block.connectivity for block in result.element_blocks if block.dimension == result.dimension}
+```
+
+These are references to the result's read-only arrays. The backend adapter
+can pass them through if it accepts zero-based indices and Gmsh node
+ordering. Translate numbering and local node order where the backend
+requires a different convention. For a solid surface load,
+`result.facet_sides(name)` also provides the owning cells and outward
+node loops directly from the result.
+
+Use `result.to_mesh()` for a COMPAS surface mesh or `result.to_volmesh()`
+for a COMPAS volume mesh when you need topology queries or mesh editing.
+These conversions build independent data structures with connectivity
+and adjacency information.
 
 ## Mesh a plate with load and support domains
 
@@ -108,6 +129,47 @@ runs the full workflow. For adjacent solids, imprint the volumes together
 before meshing and tag their shared CAD surface as a physical group. Its
 facets share the same nodes and have two sides, each oriented outward from
 its own cell. This lets the FE adapter select the required side by cell.
+
+## Choose an element family
+
+Use `family="triangle"` or `family="quad"` to require that family in the
+surface mesh. With `family="mixed"`, Gmsh recombines triangles where it can
+and can return both triangles and quads. The named sets and planar footprint
+checks work with either family.
+
+Hexagons are six-sided surface polygons. The [element families example](examples.md)
+includes a COMPAS hexagonal tiling beside the Gmsh surface meshes. In the
+volume API, `family="hex"` selects hexahedra, which are cells with six
+quadrilateral faces.
+
+```python
+result = mesh_surface(plate, size=0.4, family="quad", holes=[opening], constraints={"pressure": footprint})
+mesh = result.to_mesh()
+```
+
+Quad selection uses full-quad recombination by default. On curved or periodic
+CAD faces that this algorithm cannot handle, use `family="quad", method="subdivide"`.
+Subdivision applies after the initial meshing, so its final elements will
+generally be smaller than the requested size.
+
+For solids with compatible block topology, use `family="hex", method="transfinite"`
+to size a structured hex mesh. Compatible edge divisions can propagate
+refinement across the block. For exact counts, set the curve divisions
+through `session.model.mesh` before calling `session.mesh_volume(family="hex")`.
+
+```python
+result = mesh_volume("block.step", size=0.25, family="hex", method="transfinite")
+volume = result.to_volmesh()
+```
+
+The [layered solid example](examples/layered_solid.py) passes layer counts to the
+native Gmsh extrusion API in `MeshingSession`. A recombined sweep of triangles
+creates prisms, and a sweep of quads creates hexes. Set `family="prism"` or
+`family="hex"` to check the result. `family="mixed"` accepts the linear
+tetrahedra, hexahedra, prisms, and pyramids from a native volume workflow.
+Family checks apply to elements of the requested dimension and raise an error
+when Gmsh returns an element outside the selection. Named surface sets can
+give the outward-oriented triangle or quad of each owning linear volume cell.
 
 ## Size elements around features
 

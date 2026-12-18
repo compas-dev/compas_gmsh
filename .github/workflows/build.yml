@@ -50,9 +50,15 @@ jobs:
         run: uv run pytest --doctest-modules src/compas_gmsh
       - name: Run headless documentation examples
         run: |
+          uv run python docs/examples/element_families.py
           uv run python docs/examples/plate.py
+          uv run python docs/examples/plate.py --family quad
           uv run python docs/examples/curved_shell.py
+          uv run python docs/examples/curved_shell.py --family quad
           uv run python docs/examples/tets.py
+          uv run python docs/examples/tets.py --family hex
+          uv run python docs/examples/layered_solid.py --family hex
+          uv run python docs/examples/layered_solid.py --family prism
           uv run python docs/examples/bearing.py
           uv run python docs/examples/feature_sizing.py
 

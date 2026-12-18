@@ -5,14 +5,18 @@ from tempfile import TemporaryDirectory
 
 import gmsh
 
+from compas.geometry import Box
+from compas.geometry import Frame
 from compas.geometry import Polygon
 from compas_gmsh import MeshingSession
 from compas_gmsh import mesh_volume
 
+box = Box(2, 2, 1, frame=Frame([1, 1, 0.5]))
 with TemporaryDirectory(prefix="compas-gmsh-bearing-") as directory:
     step = Path(directory) / "block.step"
     with MeshingSession("bearing block") as session:
-        session.model.occ.add_box(0, 0, 0, 2, 2, 1)
+        x, y, z = box.corner(0)
+        session.model.occ.add_box(x, y, z, box.xsize, box.ysize, box.zsize)
         session.model.occ.synchronize()
         gmsh.write(str(step))
 
