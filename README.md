@@ -14,7 +14,7 @@ $ python -m pip install compas_gmsh
 ```
 
 This installs the separately distributed official `gmsh` package from PyPI.
-`compas_gmsh` supports Python 3.12 through 3.14 and Gmsh 4.13.1 through 4.x.
+`compas_gmsh` supports Python 3.12 through 3.14 and requires Gmsh 5.x.
 See the [installation guide](https://compas-dev.github.io/compas_gmsh/installation/)
 for the framework-verified platform matrix.
 

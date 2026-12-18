@@ -379,7 +379,7 @@ test = [
 requires-dist = [
     { name = "compas", specifier = ">=3,<4" },
     { name = "compas-viewer", marker = "extra == 'viz'", specifier = ">=3,<4" },
-    { name = "gmsh", specifier = ">=4.13.1,<5" },
+    { name = "gmsh", specifier = ">=5.0.0,<6" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "shapely", specifier = ">=2.1" },
 ]
@@ -553,13 +553,13 @@ wheels = [
 
 [[package]]
 name = "gmsh"
-version = "4.15.2"
+version = "5.0.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/19/a6/f3f74f53234c812ffa0191ce2aceb0811ea82bdf12867a73bebb03f28f7a/gmsh-4.15.2-py2.py3-none-macosx_10_15_x86_64.whl", hash = "sha256:9f5a97b6633e40be331cb777ab571cef96e6ff5979bb7b20aad2438724ca417b", size = 40171095, upload-time = "2026-03-24T19:33:46.37Z" },
-    { url = "https://files.pythonhosted.org/packages/3d/b4/0d25938ad62ea4db6bcbdecbc77c72d05d8a6a679abe4addcd86167ffd77/gmsh-4.15.2-py2.py3-none-macosx_12_0_arm64.whl", hash = "sha256:f6649b3e59f49272e7ee8ab282ecb4d1a6e0d627e86cf3e3b1a83fd07417e4f8", size = 36427761, upload-time = "2026-03-24T19:33:51.161Z" },
-    { url = "https://files.pythonhosted.org/packages/ab/d4/336becb1488ac4fbab205043987128839c8c62d54e2036b7e887bd009040/gmsh-4.15.2-py2.py3-none-manylinux_2_24_x86_64.whl", hash = "sha256:4076a948ce22625330d1413d4982e22b5c69fc2f0f7951f5df64c778cf54108c", size = 40006930, upload-time = "2026-03-24T19:33:55.549Z" },
-    { url = "https://files.pythonhosted.org/packages/78/e9/63c763c0d75544680800651d5ea8c7c3203ae4b5e054706f19a54021a7fb/gmsh-4.15.2-py2.py3-none-win_amd64.whl", hash = "sha256:7b36083bb410fa27c5d0e052929d1a9844a5b09169d66017b72b41aabd49d711", size = 42235999, upload-time = "2026-03-24T19:34:00.529Z" },
+    { url = "https://files.pythonhosted.org/packages/73/c1/9a2c69f38909a1b2b62f32cdba19f170de0809354fce1b290becc5941503/gmsh-5.0.0-py2.py3-none-macosx_10_15_x86_64.whl", hash = "sha256:d29001dcf9719a1694ba56291c19366aab7daea4f11df4c1112a6f759722932f", size = 46229917, upload-time = "2026-12-18T07:42:23.34Z" },
+    { url = "https://files.pythonhosted.org/packages/98/36/0baa49459a99df2724914e987b61d329a7fbe626f5959c6be7e3617f9e24/gmsh-5.0.0-py2.py3-none-macosx_12_0_arm64.whl", hash = "sha256:0d1fa485effbaf8a6c11b1510f66480f0dbc01a670660cc83df48771778bb257", size = 42163068, upload-time = "2026-12-18T07:42:32.915Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/f6/444292fa35882bda23429132be558dfe4cbef042c81a8eef2a6d6b1cadcd/gmsh-5.0.0-py2.py3-none-manylinux_2_24_x86_64.whl", hash = "sha256:7560085811efe641a2f8dbc842f0751b2e0768829882e1e8f0d51843325ce551", size = 38239028, upload-time = "2026-12-18T07:42:40.819Z" },
+    { url = "https://files.pythonhosted.org/packages/05/fd/7206b41ca0b1d2e5b17ea5ce4b7a9071ccb5bc3d04221e01fb54a02f2198/gmsh-5.0.0-py2.py3-none-win_amd64.whl", hash = "sha256:f1883d840c1bccfd23b15076d039f20d1ddc04789ff142e12120f6e29d1b0ff8", size = 47916102, upload-time = "2026-12-18T07:42:48.32Z" },
 ]
 
 [[package]]

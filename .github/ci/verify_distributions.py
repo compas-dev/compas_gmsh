@@ -11,7 +11,7 @@ from packaging.utils import canonicalize_name
 
 EXPECTED_REQUIREMENTS = {
     "compas": SpecifierSet(">=3,<4"),
-    "gmsh": SpecifierSet(">=4.13.1,<5"),
+    "gmsh": SpecifierSet(">=5.0.0,<6"),
     "numpy": SpecifierSet(">=1.26"),
     "shapely": SpecifierSet(">=2.1"),
 }

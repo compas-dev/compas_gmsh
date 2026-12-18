@@ -140,7 +140,7 @@ to disable curvature sizing. See the [runnable sizing example](examples/feature_
 
 Managed local sizing uses its own Gmsh background field. In a native session,
 choose it or supply your own size fields. For volume meshes, managed local
-fields work with Gmsh's Delaunay and HXT algorithms.
+fields work with Gmsh's Delaunay, HXT, and Parallel Delaunay algorithms.
 
 ## Check element quality
 

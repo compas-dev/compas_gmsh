@@ -27,7 +27,7 @@ classifiers = [
 ]
 dependencies = [
     "compas>=3,<4",
-    "gmsh>=4.13.1,<5",
+    "gmsh>=5.0.0,<6",
     "numpy>=1.26",
     "shapely>=2.1",
 ]

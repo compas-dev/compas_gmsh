@@ -3,7 +3,7 @@
 ## Requirements
 
 `compas_gmsh` supports Python 3.12 through 3.14, COMPAS 3.x, NumPy 1.26 or
-newer, and Gmsh 4.13.1 through 4.x.
+newer, and Gmsh 5.x.
 
 The framework-verified targets are:
 

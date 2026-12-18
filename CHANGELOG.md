@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-* Modernized the package contract for Python 3.12+, COMPAS 3, NumPy 1.26+, and the official Gmsh 4.x PyPI SDK.
+* Modernized the package contract for Python 3.12+, COMPAS 3, NumPy 1.26+, and the official Gmsh 5.x PyPI SDK.
+* Enabled local volume mesh sizing with Gmsh 5's Parallel Delaunay mesher.
 * Routed BRep import through the COMPAS STEP export contract with deterministic temporary-file cleanup.
 * Updated local development to use a committed uv lock and thin Invoke task aliases.
 * Updated the documentation to use strict, offline MkDocs builds and Markdown/NumPy docstrings.

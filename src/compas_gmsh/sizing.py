@@ -121,8 +121,8 @@ def mesh_sizing(model: type[gmsh.model], dimension: int, size: float | None, siz
         regions = _refinement_regions(model, sizing)
         if regions and len(fields.list()):
             raise ValueError("Managed local sizing requires a model without custom Gmsh size fields.")
-        if regions and dimension == 3 and gmsh.option.get_number("Mesh.Algorithm3D") not in (1.0, 10.0):
-            raise ValueError("Local mesh sizing in 3D requires the Gmsh Delaunay or HXT algorithm.")
+        if regions and dimension == 3 and gmsh.option.get_number("Mesh.Algorithm3D") not in (1.0, 10.0, 11.0):
+            raise ValueError("Local mesh sizing in 3D requires the Gmsh Delaunay, HXT, or Parallel Delaunay algorithm.")
 
     with ExitStack() as restore:
         set_option = cast(Callable[[str, float], None], gmsh.option.set_number)
