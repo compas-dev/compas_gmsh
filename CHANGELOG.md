@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 * The `/latest/` documentation now tracks `main`, and the site defaults to `/stable/` for the latest release.
+* Restored the table of contents on the API reference pages.
 
 ### Removed
 
