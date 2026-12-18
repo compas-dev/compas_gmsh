@@ -7,3 +7,7 @@
 ::: compas_gmsh.MeshingSession
 
 ::: compas_gmsh.MeshSizing
+
+::: compas_gmsh.SurfaceFamily
+
+::: compas_gmsh.VolumeFamily

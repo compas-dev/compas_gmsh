@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added conforming OCC constraints on curved shells and solids, including exterior bearing patches and oriented tetrahedral facet sides.
 * Added feature-based mesh sizing for CAD creases, curvature, and named constraint domains.
 * Added element validity and shape reports with native element tags and a configurable shape threshold.
+* Added linear element family selection, quad recombination and subdivision, and structured hex meshing.
+* Added oriented facet ownership and COMPAS VolMesh conversion for linear tetrahedra, hexahedra, prisms, and pyramids.
 
 ### Changed
 

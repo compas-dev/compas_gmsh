@@ -46,6 +46,8 @@ jobs:
         run: uv run pyright
       - name: Run tests
         run: uv run pytest
+      - name: Run public API docstring examples
+        run: uv run pytest --doctest-modules src/compas_gmsh
       - name: Run headless documentation examples
         run: |
           uv run python docs/examples/plate.py

@@ -5,11 +5,13 @@ from compas.geometry import Line
 from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Polyline
+from compas_gmsh import SurfaceFamily
 from compas_gmsh import mesh_surface
 
 
 @pytest.mark.parametrize("size", [0.6, 0.3])
-def test_plate_constraints_are_mesh_entities_at_different_resolutions(size: float) -> None:
+@pytest.mark.parametrize("family", [None, "quad"])
+def test_plate_constraints_are_mesh_entities_at_different_resolutions(size: float, family: SurfaceFamily | None) -> None:
     plate = Polygon.from_rectangle([0, 0, 0], 8, 6)
     opening = Polygon.from_rectangle([1, 1, 0], 1, 1)
     footprint = Polygon.from_rectangle([4, 2, 0], 2, 2)
@@ -19,14 +21,18 @@ def test_plate_constraints_are_mesh_entities_at_different_resolutions(size: floa
     result = mesh_surface(
         plate,
         size=size,
+        family=family,
         holes=[opening],
         constraints={"point": point, "support": support, "crossline": crossline, "pressure": footprint, "opening edge": opening.lines[0]},
     )
 
     ((surface_index, surface),) = [(index, block) for index, block in enumerate(result.element_blocks) if block.dimension == 2]
-    triangles = surface.connectivity
-    coords = result.nodes[triangles]
-    areas = np.cross(coords[:, 1] - coords[:, 0], coords[:, 2] - coords[:, 0])[:, 2] / 2.0
+    faces = surface.connectivity
+    corners = 4 if family == "quad" else 3
+    assert faces.shape[1] == corners
+    coords = result.nodes[faces]
+    xs, ys = coords[..., 0], coords[..., 1]
+    areas = 0.5 * (xs * np.roll(ys, -1, axis=1) - ys * np.roll(xs, -1, axis=1)).sum(axis=1)
 
     assert set(result.sets) == {"point", "support", "crossline", "pressure", "opening edge"}
     assert areas.sum() == pytest.approx(47.0)
@@ -37,14 +43,14 @@ def test_plate_constraints_are_mesh_entities_at_different_resolutions(size: floa
     assert np.allclose(result.nodes[point_node], list(point))
     assert set(result.sets["support"].nodes) & set(result.sets["crossline"].nodes) == {point_node}
     assert point_node in result.sets["pressure"].nodes
-    assert point_node in triangles
+    assert point_node in faces
 
     pressure_rows = result.sets["pressure"].elements[surface_index]
     assert areas[pressure_rows].sum() == pytest.approx(4.0)
     assert np.all(coords[pressure_rows, :, :2] >= np.asarray([4, 2]) - 1e-9)
     assert np.all(coords[pressure_rows, :, :2] <= np.asarray([6, 4]) + 1e-9)
 
-    plate_edges = {frozenset((triangle[index - 1], triangle[index])) for triangle in triangles for index in range(3)}
+    plate_edges = {frozenset((face[index - 1], face[index])) for face in faces for index in range(corners)}
     for name, reference in [("support", support.length), ("crossline", crossline.length), ("opening edge", 1.0)]:
         ((block, rows),) = result.sets[name].elements.items()
         edges = result.element_blocks[block].connectivity[rows]

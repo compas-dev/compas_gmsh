@@ -10,6 +10,7 @@ import numpy as np
 import numpy.typing as npt
 
 from compas.datastructures import Mesh
+from compas.datastructures import VolMesh
 from compas.geometry import Point
 from compas.geometry import Polygon
 from compas_gmsh import ElementBlock
@@ -30,9 +31,10 @@ def consume(plate: Polygon, step: Path) -> None:
     assert_type(surface.node_tags, npt.NDArray[np.uint64])
     assert surface.quality is not None
     assert_type(surface.quality.blocks, tuple[ElementQuality, ...])
-    volume = assert_type(mesh_volume(step, constraints={"bearing": plate}), MeshResult)
+    volume = assert_type(mesh_volume(step, family="hex", method="transfinite", constraints={"bearing": plate}), MeshResult)
     assert_type(volume.element_blocks, tuple[ElementBlock, ...])
     assert_type(volume.element_blocks[0].connectivity, npt.NDArray[np.intp])
     assert_type(volume.sets, Mapping[str, MeshSet])
     assert_type(volume.sets["load"].elements, Mapping[int, npt.NDArray[np.intp]])
     assert_type(volume.facet_sides("bearing"), tuple[FacetSide, ...])
+    assert_type(volume.to_volmesh(), VolMesh)

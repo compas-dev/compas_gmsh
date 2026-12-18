@@ -41,13 +41,14 @@ class MeshSizing:
         Lower bound on the target size. Zero leaves the lower bound open.
     crease_angle
         Minimum angle, in degrees, between consistently oriented normals
-        of adjacent CAD faces. Set to `None` to disable crease refinement.
+        of adjacent CAD faces. Defaults to 30 degrees. Set to `None` to
+        disable crease refinement.
     crease_size
         Target size on detected creases. The default is half the background
         size, subject to the minimum size.
     elements_per_circle
-        Curvature resolution in elements per full turn. Zero disables
-        curvature-based sizing.
+        Curvature resolution in elements per full turn. Defaults to 16.
+        Zero disables curvature-based sizing.
     local_sizes
         Target sizes keyed by named physical group, including groups made
         from the meshing constraints.
@@ -55,10 +56,33 @@ class MeshSizing:
         Distance over which each local target increases to the background
         size. Defaults to the background size, in geometry units.
 
+    Raises
+    ------
+    ValueError
+        If any size, threshold, or transition distance is outside its valid
+        range. Local and crease targets must be positive and fall between
+        `minimum_size` and `background_size`.
+
     Notes
     -----
-    These settings control size targets. The actual size of an element also
-    depends on the geometry, the constraints, and the meshing algorithm.
+    The finest applicable target takes precedence, bounded by the minimum
+    and background sizes. Actual element sizes depend on the geometry,
+    constraints, and meshing algorithm. Each name in `local_sizes` must
+    match a unique physical group when the mesh is generated.
+
+    Examples
+    --------
+    Refine near a named point load without reducing the far-field target.
+
+    >>> from compas.geometry import Point
+    >>> from compas.geometry import Polygon
+    >>> from compas_gmsh import MeshSizing
+    >>> from compas_gmsh import mesh_surface
+    >>> plate = Polygon.from_rectangle([0, 0, 0], 2, 2)
+    >>> sizing = MeshSizing(background_size=0.5, local_sizes={"load": 0.1}, transition_distance=0.4)
+    >>> result = mesh_surface(plate, sizing=sizing, constraints={"load": Point(1, 1, 0)})
+    >>> len(result.sets["load"].nodes)
+    1
 
     """
 

@@ -1,3 +1,5 @@
+"""Constrained finite element meshing for COMPAS using Gmsh."""
+
 from .quality import ElementQuality
 from .quality import MeshQuality
 from .quality import MeshQualityError
@@ -6,6 +8,8 @@ from .result import FacetSide
 from .result import MeshResult
 from .result import MeshSet
 from .session import MeshingSession
+from .session import SurfaceFamily
+from .session import VolumeFamily
 from .session import mesh_surface
 from .session import mesh_volume
 from .sizing import MeshSizing
@@ -27,6 +31,8 @@ __all__ = [
     "MeshSet",
     "MeshSizing",
     "MeshingSession",
+    "SurfaceFamily",
+    "VolumeFamily",
     "mesh_surface",
     "mesh_volume",
 ]

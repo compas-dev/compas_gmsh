@@ -5,6 +5,7 @@
 from collections.abc import Mapping
 from math import isfinite
 from typing import TYPE_CHECKING
+from typing import Literal
 from typing import cast
 
 import numpy as np
@@ -16,6 +17,7 @@ from compas.geometry import Plane
 from compas.geometry import Polygon
 from compas.tolerance import TOL
 
+from ._elements import polygon_area_vectors
 from ._planar import area_vector
 from ._planar import local_xy
 from ._planar import project_points
@@ -23,6 +25,7 @@ from .result import MeshResult
 
 if TYPE_CHECKING:
     from .session import MeshingSession
+    from .session import VolumeFamily
     from .sizing import MeshSizing
 
 
@@ -33,6 +36,8 @@ def mesh_with_bearing_patches(
     size: float | None,
     sizing: "MeshSizing | None",
     minimum_quality: float | None,
+    family: "VolumeFamily | None",
+    method: Literal["transfinite"] | None,
     tolerance: float | None,
 ) -> MeshResult:
     """Mesh solids and verify their named bearing facets against the footprints."""
@@ -58,7 +63,7 @@ def mesh_with_bearing_patches(
         entities[name] = [(2, session.add_polygon(Polygon(points)))]
 
     session.imprint(solids, entities)
-    result = session.mesh_volume(size=size, sizing=sizing, minimum_quality=minimum_quality)
+    result = session.mesh_volume(size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method)
     for name, (frame, polygon) in patches.items():
         _verify_bearing_patch(result, name, frame, polygon, tolerance)
     return result
@@ -69,9 +74,12 @@ def _verify_bearing_patch(result: MeshResult, name: str, frame: Frame, polygon: 
     if len(sides) != len({side.facet for side in sides}):
         raise ValueError(f"Bearing patch {name!r} must lie on the exterior of the solid mesh.")
 
-    triangles = result.nodes[np.asarray([side.nodes for side in sides])]
-    cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    area = 0.5 * float(np.linalg.norm(cross, axis=1).sum())
+    area = 0.0
+    for corners in (3, 4):
+        faces = [side.nodes for side in sides if len(side.nodes) == corners]
+        if faces:
+            vectors = polygon_area_vectors(result.nodes[np.asarray(faces)])
+            area += float(np.linalg.norm(vectors, axis=1).sum())
     relative = result.nodes[result.sets[name].nodes] - np.asarray(list(frame.point))
     distance = np.abs(relative @ np.asarray(list(frame.zaxis)))
     axes = np.asarray([list(frame.xaxis), list(frame.yaxis)])

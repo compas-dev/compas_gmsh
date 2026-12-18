@@ -4,13 +4,16 @@
 
 import os
 import tempfile
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
+from contextlib import ExitStack
 from pathlib import Path
 from threading import Lock
 from types import MappingProxyType
 from types import TracebackType
+from typing import Literal
 from typing import Self
 from typing import TypeAlias
 from typing import cast
@@ -25,6 +28,8 @@ from compas.geometry import Polygon
 from compas.geometry import Polyline
 
 from ._bearing import mesh_with_bearing_patches
+from ._elements import SURFACE_FAMILIES
+from ._elements import VOLUME_FAMILIES
 from ._imprint import imprint
 from ._plate import mesh_plate
 from .quality import MeshQualityError
@@ -38,7 +43,21 @@ from .result import Tags
 from .sizing import MeshSizing
 from .sizing import mesh_sizing
 
-__all__ = ["MeshingSession", "mesh_surface", "mesh_volume"]
+__all__ = ["MeshingSession", "SurfaceFamily", "VolumeFamily", "mesh_surface", "mesh_volume"]
+
+SurfaceFamily: TypeAlias = Literal["triangle", "quad", "mixed"]
+"""Linear surface element choices for `mesh_surface()`.
+
+Use `"triangle"` for triangles, `"quad"` for quadrilaterals, or `"mixed"`
+to allow both in the same mesh.
+"""
+
+VolumeFamily: TypeAlias = Literal["tet", "hex", "prism", "mixed"]
+"""Linear volume element choices for `mesh_volume()`.
+
+Use `"tet"` for tetrahedra, `"hex"` for hexahedra, or `"prism"` for prisms.
+Use `"mixed"` to allow these families and pyramids in the same mesh.
+"""
 
 _DimTag: TypeAlias = tuple[int, int]
 _Elements: TypeAlias = tuple[Iterable[int], list[Tags], list[Tags]]
@@ -60,10 +79,21 @@ class MeshingSession:
     Gmsh uses process-global state. A session owns that state until it exits.
     Entering while another session or a native Gmsh runtime is active raises
     `RuntimeError`. Use the native SDK within the session that owns the model.
+    Mesh results can be used after the session finalizes Gmsh.
+
+    Examples
+    --------
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession("Unit cube") as session:
+    ...     _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
+    ...     result = session.mesh_volume(size=0.5)
+    >>> result.dimension
+    3
 
     """
 
     def __init__(self, name: str = "compas_gmsh", *, verbose: bool = False) -> None:
+        """Create a session to be activated by its context manager."""
         self._name = name
         self._verbose = verbose
         self._active = False
@@ -102,7 +132,29 @@ class MeshingSession:
 
     @property
     def model(self) -> type[gmsh.model]:
-        """The native Gmsh model API, available inside the active session."""
+        """Access the native Gmsh model API for the active session.
+
+        Returns
+        -------
+        type[gmsh.model]
+            Access to the current model, including its CAD and mesh commands.
+
+        Raises
+        ------
+        RuntimeError
+            If accessed outside an active session.
+
+        Examples
+        --------
+        >>> from compas_gmsh import MeshingSession
+        >>> with MeshingSession("Native geometry") as session:
+        ...     model = session.model
+        ...     face = model.occ.add_rectangle(0, 0, 0, 2, 1)
+        ...     model.occ.synchronize()
+        ...     (2, face) in model.get_entities(2)
+        True
+
+        """
         self._require_active()
         return gmsh.model
 
@@ -118,6 +170,29 @@ class MeshingSession:
         -------
         int
             The OCC surface tag.
+
+        Raises
+        ------
+        ValueError
+            If the polygon has fewer than three vertices or is nonplanar.
+        RuntimeError
+            If called outside an active session.
+
+        Notes
+        -----
+        Call `model.occ.synchronize()` before accessing the surface through
+        native mesh commands. `mesh_surface()` synchronizes automatically.
+
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import MeshingSession
+        >>> outline = Polygon.from_rectangle([0, 0, 0], 2, 1)
+        >>> with MeshingSession() as session:
+        ...     face = session.add_polygon(outline)
+        ...     session.model.occ.synchronize()
+        ...     session.model.get_type(2, face)
+        'Plane'
 
         """
         occ = self.model.occ
@@ -141,6 +216,36 @@ class MeshingSession:
         list[tuple[int, int]]
             Imported entity dimensions and tags reported by Gmsh.
 
+        Raises
+        ------
+        RuntimeError
+            If called outside an active session.
+
+        Notes
+        -----
+        The import includes lower-dimensional CAD entities. Synchronize
+        OCC before using them through the native model API. Native Gmsh
+        errors propagate if the file cannot be read.
+
+        Examples
+        --------
+        Write a small STEP file, then import it into a fresh session.
+
+        >>> from pathlib import Path
+        >>> from tempfile import TemporaryDirectory
+        >>> import gmsh
+        >>> from compas_gmsh import MeshingSession
+        >>> with TemporaryDirectory() as directory:
+        ...     step = Path(directory) / "box.step"
+        ...     with MeshingSession() as source:
+        ...         _ = source.model.occ.add_box(0, 0, 0, 1, 1, 1)
+        ...         source.model.occ.synchronize()
+        ...         gmsh.write(str(step))
+        ...     with MeshingSession() as session:
+        ...         entities = session.import_step(step)
+        >>> any(dimension == 3 for dimension, _ in entities)
+        True
+
         """
         return cast(list[_DimTag], self.model.occ.import_shapes(os.fspath(filepath), highestDimOnly=False, format="step"))
 
@@ -158,6 +263,30 @@ class MeshingSession:
             Imported entity dimensions and tags reported by Gmsh. The
             intermediate file is removed before the method returns.
 
+        Raises
+        ------
+        RuntimeError
+            If called outside an active session.
+
+        Notes
+        -----
+        The temporary STEP file is also removed if export or import fails.
+        The BRep backend must support STEP export.
+
+        Examples
+        --------
+        This example uses `compas_occ` with Open CASCADE bindings.
+
+        >>> from compas.geometry import Box
+        >>> from compas.geometry import Brep
+        >>> from compas_gmsh import MeshingSession
+        >>> brep = Brep.from_box(Box(1.0))  # doctest: +SKIP
+        >>> with MeshingSession() as session:  # doctest: +SKIP
+        ...     _ = session.import_brep(brep)
+        ...     result = session.mesh_volume(size=0.5)
+        >>> result.dimension  # doctest: +SKIP
+        3
+
         """
         self._require_active()
         with tempfile.TemporaryDirectory(prefix="compas-gmsh-") as directory:
@@ -165,7 +294,15 @@ class MeshingSession:
             brep.to_step(filepath)
             return self.import_step(filepath)
 
-    def mesh_surface(self, *, size: float | None = None, sizing: MeshSizing | None = None, minimum_quality: float | None = None) -> MeshResult:
+    def mesh_surface(
+        self,
+        *,
+        size: float | None = None,
+        sizing: MeshSizing | None = None,
+        minimum_quality: float | None = None,
+        family: SurfaceFamily | None = None,
+        method: Literal["subdivide"] | None = None,
+    ) -> MeshResult:
         """Generate a mesh of the surfaces in the session.
 
         Parameters
@@ -173,17 +310,53 @@ class MeshingSession:
         size
             Optional upper bound on Gmsh's target size in geometry units.
         sizing
-            Feature-based sizing settings. Supply this or `size`.
+            Feature-based sizing settings. Supply at most one of `sizing`
+            and `size`.
         minimum_quality
             Optional minimum shape score between zero and one.
+        family
+            `"triangle"` requires linear triangles. `"quad"` requests full
+            quadrilateral recombination and requires linear quads.
+            `"mixed"` recombines where possible and allows both families.
+            `None` uses the native Gmsh settings.
+        method
+            `"subdivide"` recombines and subdivides the surface mesh into
+            quads. Sizing applies before subdivision. This is useful on
+            curved or periodic faces where full-quad recombination fails.
+            `None` uses full-quad recombination when `family="quad"`.
 
         Returns
         -------
         MeshResult
             A two-dimensional mesh detached from the session.
 
+        Raises
+        ------
+        ValueError
+            If the model is not two-dimensional or the options conflict.
+        RuntimeError
+            If the session is inactive, no surface elements are generated,
+            or an element falls outside the selected family.
+        MeshQualityError
+            If a surface element is invalid or below `minimum_quality`.
+
+        Examples
+        --------
+        >>> from compas_gmsh import MeshingSession
+        >>> with MeshingSession() as session:
+        ...     _ = session.model.occ.add_rectangle(0, 0, 0, 1, 1)
+        ...     result = session.mesh_surface(size=0.4, family="quad", method="subdivide")
+        >>> {block.connectivity.shape[1] for block in result.element_blocks if block.dimension == 2}
+        {4}
+
         """
-        return self._mesh(2, size, sizing, minimum_quality)
+        if method is not None:
+            if method != "subdivide":
+                raise ValueError(f"Unknown surface meshing method {method!r}.")
+            if family not in (None, "quad"):
+                raise ValueError("Surface subdivision requires family='quad'.")
+            family = "quad"
+        return self._mesh(2, size, sizing, minimum_quality, family, method)
 
     def imprint(
         self, domains: Sequence[tuple[int, int]], constraints: Mapping[str, Sequence[tuple[int, int]]] | None = None
@@ -206,6 +379,15 @@ class MeshingSession:
             Original domain entities mapped to their surviving fragments.
             The constraints are registered as named physical groups.
 
+        Raises
+        ------
+        ValueError
+            If the domains have overlapping interiors, the entities or names
+            are invalid, or a constraint lies outside the domains.
+        RuntimeError
+            If the session is inactive or the model already has physical
+            groups or a generated mesh.
+
         Notes
         -----
         Use the returned tags for subsequent operations. OCC fragmentation
@@ -213,10 +395,35 @@ class MeshingSession:
         or generating a mesh. Validation failures after fragmentation leave
         the session's geometry modified.
 
+        Examples
+        --------
+        Imprint a point load so it becomes a node of the surface mesh.
+
+        >>> from compas_gmsh import MeshingSession
+        >>> with MeshingSession() as session:
+        ...     occ = session.model.occ
+        ...     panel = (2, occ.add_rectangle(0, 0, 0, 2, 1))
+        ...     point = (0, occ.add_point(1, 0.5, 0))
+        ...     domains = session.imprint([panel], {"load": [point]})
+        ...     result = session.mesh_surface(size=0.5)
+        >>> len(domains[panel])
+        1
+        >>> (node,) = result.sets["load"].nodes
+        >>> result.nodes[node].tolist()
+        [1.0, 0.5, 0.0]
+
         """
         return imprint(self.model, domains, constraints or {})
 
-    def mesh_volume(self, *, size: float | None = None, sizing: MeshSizing | None = None, minimum_quality: float | None = None) -> MeshResult:
+    def mesh_volume(
+        self,
+        *,
+        size: float | None = None,
+        sizing: MeshSizing | None = None,
+        minimum_quality: float | None = None,
+        family: VolumeFamily | None = None,
+        method: Literal["transfinite"] | None = None,
+    ) -> MeshResult:
         """Generate a mesh of the solids in the session.
 
         Parameters
@@ -224,36 +431,107 @@ class MeshingSession:
         size
             Optional upper bound on Gmsh's target size in geometry units.
         sizing
-            Feature-based sizing settings. Supply this or `size`.
+            Feature-based sizing settings. Supply at most one of `sizing`
+            and `size`.
         minimum_quality
             Optional minimum shape score between zero and one.
+        family
+            Require linear tetrahedra (`"tet"`), hexahedra (`"hex"`), or prisms
+            (`"prism"`). `"mixed"` allows these families and pyramids.
+            `None` accepts the native Gmsh result.
+        method
+            `"transfinite"` automatically sizes structured grids on
+            compatible blocks and requires all hexes. `None` uses the
+            native mesh setup, including previously configured extrusions
+            and transfinite curve divisions.
 
         Returns
         -------
         MeshResult
             A three-dimensional mesh detached from the session.
 
+        Raises
+        ------
+        ValueError
+            If the model is not three-dimensional or the options conflict.
+        RuntimeError
+            If the session is inactive, no volume elements are generated,
+            or an element falls outside the selected family.
+        MeshQualityError
+            If a volume element is invalid or below `minimum_quality`.
+
+        Notes
+        -----
+        Automatic transfinite meshing sets structured constraints on the
+        native model for the lifetime of the session.
+
+        Examples
+        --------
+        >>> from compas_gmsh import MeshingSession
+        >>> with MeshingSession() as session:
+        ...     _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
+        ...     result = session.mesh_volume(size=0.5, family="hex", method="transfinite")
+        >>> (cells,) = [block for block in result.element_blocks if block.dimension == 3]
+        >>> cells.connectivity.shape[1]
+        8
+
         """
-        return self._mesh(3, size, sizing, minimum_quality)
+        if method is not None:
+            if method != "transfinite":
+                raise ValueError(f"Unknown volume meshing method {method!r}.")
+            if family not in (None, "hex"):
+                raise ValueError("Automatic transfinite volume meshing requires family='hex'.")
+            family = "hex"
+        return self._mesh(3, size, sizing, minimum_quality, family, method)
 
     def _require_active(self) -> None:
         if not self._active:
             raise RuntimeError("Use the Gmsh model inside its meshing session.")
 
-    def _mesh(self, dimension: int, size: float | None, sizing: MeshSizing | None, minimum_quality: float | None) -> MeshResult:
+    def _mesh(self, dimension: int, size: float | None, sizing: MeshSizing | None, minimum_quality: float | None, family: str | None, method: str | None = None) -> MeshResult:
         model = self.model
         if minimum_quality is not None and not 0.0 <= minimum_quality <= 1.0:
             raise ValueError("Minimum quality must be between zero and one.")
+        families = SURFACE_FAMILIES if dimension == 2 else VOLUME_FAMILIES
+        if family is not None and family not in families:
+            raise ValueError(f"Unknown {dimension}D element family {family!r}. Choose from {', '.join(families)}.")
 
         model.occ.synchronize()
         actual_dimension = cast(int, model.get_dimension())
         if actual_dimension != dimension:
             raise ValueError(f"Expected model dimension {dimension}, got {actual_dimension}.")
 
-        with mesh_sizing(model, dimension, size, sizing):
-            model.mesh.generate(dimension)
+        with mesh_sizing(model, dimension, size, sizing), ExitStack() as restore:
+            if dimension == 2 and family is not None:
+                options = {"Mesh.RecombineAll": float(family != "triangle")}
+                if family != "triangle":
+                    options["Mesh.RecombinationAlgorithm"] = 3.0 if family == "quad" and method is None else 1.0
+                if method == "subdivide":
+                    options["Mesh.SubdivisionAlgorithm"] = 1.0
+                set_option = cast(Callable[[str, float], None], gmsh.option.set_number)
+                for option, value in options.items():
+                    restore.callback(set_option, option, gmsh.option.get_number(option))
+                    set_option(option, value)
+            if method == "transfinite":
+                model.mesh.set_transfinite_automatic()
+            try:
+                model.mesh.generate(dimension)
+            except Exception as error:
+                if dimension == 2 and family == "quad" and method is None:
+                    raise RuntimeError(f"Full-quad recombination failed: {error}. Try method='subdivide'.") from error
+                if method == "transfinite":
+                    raise RuntimeError(f"Automatic transfinite meshing failed on this geometry: {error}") from error
+                raise
 
-        return _extract_mesh(model, dimension, minimum_quality)
+        result = _extract_mesh(model, dimension, minimum_quality)
+        if family is not None:
+            unexpected = [block.name for block in result.element_blocks if block.dimension == dimension and block.element_type not in families[family]]
+            if unexpected:
+                detail = " Automatic transfinite meshing needs compatible block topology." if method == "transfinite" else ""
+                if dimension == 2 and family == "quad" and method is None:
+                    detail = " Try method='subdivide' to require quads by subdivision."
+                raise RuntimeError(f"Requested element family {family!r}, but Gmsh generated {', '.join(unexpected)}.{detail}")
+        return result
 
 
 def mesh_surface(
@@ -262,6 +540,8 @@ def mesh_surface(
     size: float | None = None,
     sizing: MeshSizing | None = None,
     minimum_quality: float | None = None,
+    family: SurfaceFamily | None = None,
+    method: Literal["subdivide"] | None = None,
     holes: Sequence[Polygon] = (),
     constraints: Mapping[str, Point | Line | Polyline | Polygon] | None = None,
     tolerance: float | None = None,
@@ -276,10 +556,19 @@ def mesh_surface(
     size
         Optional upper bound on Gmsh's target size in geometry units.
     sizing
-        Feature-based sizing settings. Supply this or `size`.
+        Feature-based sizing settings. Supply at most one of `sizing`
+        and `size`.
     minimum_quality
         Optional minimum shape score between zero and one. A failing mesh
         raises `MeshQualityError` with the detached result and diagnostics.
+    family
+        `"triangle"` for linear triangles, `"quad"` for linear quads, or
+        `"mixed"` to recombine triangles and allow both. If `None`, use
+        Gmsh's native settings.
+    method
+        `"subdivide"` subdivides the mesh into quads, with sizing applied
+        before subdivision. With `None`, quad selection uses full-quad
+        recombination.
     holes
         Polygonal openings in a planar polygon input. They must be contained
         by the outline and have disjoint interiors.
@@ -301,19 +590,35 @@ def mesh_surface(
     Raises
     ------
     ValueError
-        If a constraint or opening is outside the supported planar domain,
-        or if planar meshing options are given with a BRep or STEP input.
+        If meshing options conflict, a constraint or opening is invalid, or
+        planar meshing options are supplied with a BRep or STEP input.
     RuntimeError
-        If Gmsh's result does not conform to the prescribed domains.
+        If the result does not conform to the prescribed domains or family.
     MeshQualityError
         If any surface elements are invalid or fall below `minimum_quality`.
+
+    Examples
+    --------
+    Mesh a plate with an opening and a named point load.
+
+    >>> from compas.geometry import Point
+    >>> from compas.geometry import Polygon
+    >>> from compas_gmsh import mesh_surface
+    >>> outline = Polygon.from_rectangle([0, 0, 0], 3, 2)
+    >>> opening = Polygon.from_rectangle([0.5, 0.5, 0], 0.5, 0.5)
+    >>> result = mesh_surface(outline, size=0.35, holes=[opening], constraints={"load": Point(2, 1, 0)})
+    >>> (node,) = result.sets["load"].nodes
+    >>> result.nodes[node].tolist()
+    [2.0, 1.0, 0.0]
 
     """
     if holes or constraints or tolerance is not None:
         if not isinstance(geometry, Polygon):
             raise ValueError("Supply a planar COMPAS Polygon when using openings, constraints, or a geometry tolerance.")
         with MeshingSession() as session:
-            return mesh_plate(session, geometry, holes, constraints or {}, size=size, sizing=sizing, minimum_quality=minimum_quality, tolerance=tolerance)
+            return mesh_plate(
+                session, geometry, holes, constraints or {}, size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method, tolerance=tolerance
+            )
 
     with MeshingSession() as session:
         if isinstance(geometry, Polygon):
@@ -322,7 +627,7 @@ def mesh_surface(
             session.import_step(geometry)
         else:
             session.import_brep(geometry)
-        return session.mesh_surface(size=size, sizing=sizing, minimum_quality=minimum_quality)
+        return session.mesh_surface(size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method)
 
 
 def mesh_volume(
@@ -331,6 +636,8 @@ def mesh_volume(
     size: float | None = None,
     sizing: MeshSizing | None = None,
     minimum_quality: float | None = None,
+    family: VolumeFamily | None = None,
+    method: Literal["transfinite"] | None = None,
     constraints: Mapping[str, Polygon] | None = None,
     tolerance: float | None = None,
 ) -> MeshResult:
@@ -344,10 +651,19 @@ def mesh_volume(
     size
         Optional upper bound on Gmsh's target size in geometry units.
     sizing
-        Feature-based sizing settings. Supply this or `size`.
+        Feature-based sizing settings. Supply at most one of `sizing`
+        and `size`.
     minimum_quality
         Optional minimum shape score between zero and one. A failing mesh
         raises `MeshQualityError` with the detached result and diagnostics.
+    family
+        Require linear tetrahedra (`"tet"`), hexahedra (`"hex"`), or prisms
+        (`"prism"`). `"mixed"` allows these families and pyramids.
+        `None` accepts the native Gmsh result.
+    method
+        `"transfinite"` automatically sizes structured grids on compatible
+        blocks and requires all hexes. For layered extrusion use a
+        `MeshingSession`.
     constraints
         Named planar polygonal bearing patches on the exterior of the solid
         model. Read the corresponding outward-oriented facets with
@@ -363,8 +679,35 @@ def mesh_volume(
 
     Raises
     ------
+    ValueError
+        If meshing options conflict, the geometry is not a solid, or a
+        bearing patch is invalid or does not lie on the exterior.
+    RuntimeError
+        If the element family is outside the selection or named mesh facets
+        fail to cover a prescribed footprint within tolerance.
     MeshQualityError
         If any volume elements are invalid or fall below `minimum_quality`.
+
+    Examples
+    --------
+    Generate a STEP box and mesh it with structured hexes and a named bearing face.
+
+    >>> from pathlib import Path
+    >>> from tempfile import TemporaryDirectory
+    >>> import gmsh
+    >>> from compas.geometry import Polygon
+    >>> from compas_gmsh import MeshingSession
+    >>> from compas_gmsh import mesh_volume
+    >>> bearing = Polygon.from_rectangle([0, 0, 1], 1, 1)
+    >>> with TemporaryDirectory() as directory:
+    ...     step = Path(directory) / "box.step"
+    ...     with MeshingSession() as session:
+    ...         _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
+    ...         session.model.occ.synchronize()
+    ...         gmsh.write(str(step))
+    ...     result = mesh_volume(step, size=0.5, family="hex", method="transfinite", constraints={"bearing": bearing})
+    >>> {len(side.nodes) for side in result.facet_sides("bearing")}
+    {4}
 
     """
     with MeshingSession() as session:
@@ -373,8 +716,8 @@ def mesh_volume(
         else:
             session.import_brep(geometry)
         if constraints:
-            return mesh_with_bearing_patches(session, constraints, size=size, sizing=sizing, minimum_quality=minimum_quality, tolerance=tolerance)
-        return session.mesh_volume(size=size, sizing=sizing, minimum_quality=minimum_quality)
+            return mesh_with_bearing_patches(session, constraints, size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method, tolerance=tolerance)
+        return session.mesh_volume(size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method)
 
 
 def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: float | None) -> MeshResult:

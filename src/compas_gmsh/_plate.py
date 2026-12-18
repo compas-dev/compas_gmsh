@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from itertools import pairwise
 from math import isfinite
 from typing import TYPE_CHECKING
+from typing import Literal
 from typing import cast
 
 import numpy as np
@@ -27,14 +28,17 @@ from compas.tolerance import TOL
 from compas.topology import connected_components
 from compas.topology import vertex_adjacency_from_edges
 
+from ._elements import polygon_area_vectors
 from ._imprint import attached_entities
 from ._planar import area_vector as _area_vector
 from ._planar import local_xy as _xy
 from ._planar import project_points as _project
+from .result import Coordinates
 from .result import MeshResult
 
 if TYPE_CHECKING:
     from .session import MeshingSession
+    from .session import SurfaceFamily
     from .sizing import MeshSizing
 
 _DimTag = tuple[int, int]
@@ -50,6 +54,8 @@ def mesh_plate(
     size: float | None,
     sizing: "MeshSizing | None",
     minimum_quality: float | None,
+    family: "SurfaceFamily | None",
+    method: Literal["subdivide"] | None,
     tolerance: float | None,
 ) -> MeshResult:
     """Imprint the domains, mesh the plate, and verify the named mesh entities."""
@@ -88,7 +94,7 @@ def mesh_plate(
         session.model.occ.synchronize()
 
     _orient_surfaces(session, plane.normal)
-    result = session.mesh_surface(size=size, sizing=sizing, minimum_quality=minimum_quality)
+    result = session.mesh_surface(size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method)
     measurements = {name: shape if isinstance(shape, Point) else projected[name] for name, shape in constraints.items()}
     _verify_plate(result, outer, openings, measurements, plane.normal, tolerance)
     _verify_locations(result, footprints, frame, tolerance)
@@ -207,24 +213,35 @@ def _orient_surfaces(session: "MeshingSession", normal: Vector) -> None:
 
 
 def _verify_plate(result: MeshResult, outline: Polygon, holes: Sequence[Polygon], constraints: Mapping[str, _Constraint], normal: Vector, tolerance: float) -> None:
-    ((surface_index, surface),) = [(index, block) for index, block in enumerate(result.element_blocks) if block.dimension == 2]
-    triangles = surface.connectivity
-    points = result.nodes[triangles]
-    normals = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
-    areas = 0.5 * (normals @ np.asarray(list(normal)))
-    if np.any(areas <= 0.0):
-        raise RuntimeError("The plate mesh contains degenerate or inconsistently oriented faces.")
+    direction = np.asarray(list(normal))
+    needs_nodes = any(isinstance(geometry, Point) for geometry in constraints.values())
+    needs_edges = any(isinstance(geometry, (Line, Polyline)) for geometry in constraints.values())
+    areas: dict[int, Coordinates] = {}
+    surface_nodes: set[np.intp] = set()
+    surface_edges: set[tuple[np.intp, ...]] = set()
+    for index, block in enumerate(result.element_blocks):
+        if block.dimension != 2:
+            continue
+        if block.name.startswith("Triangle"):
+            corners = 3
+        elif block.name.startswith("Quadrilateral"):
+            corners = 4
+        else:
+            raise RuntimeError(f"Unsupported plate element type {block.name!r}.")
+        faces = block.connectivity[:, :corners]
+        areas[index] = polygon_area_vectors(result.nodes[faces]) @ direction
+        if np.any(areas[index] <= 0.0):
+            raise RuntimeError("The plate mesh contains degenerate or inconsistently oriented faces.")
+        if needs_nodes:
+            surface_nodes.update(block.connectivity.ravel())
+        if needs_edges:
+            surface_edges.update(tuple(sorted((face[i - 1], face[i]))) for face in faces for i in range(corners))
+
     expected_area = _area_vector(outline, "The plate outline").length - sum(_area_vector(hole, "The opening").length for hole in holes)
     perimeter = outline.length + sum(hole.length for hole in holes)
-    if abs(float(areas.sum()) - expected_area) > tolerance * perimeter:
+    if abs(sum(float(block.sum()) for block in areas.values()) - expected_area) > tolerance * perimeter:
         raise RuntimeError("The mesh area does not match the plate and its openings.")
 
-    surface_nodes: set[np.intp] = set(triangles.ravel()) if any(isinstance(geometry, Point) for geometry in constraints.values()) else set()
-    surface_edges: set[tuple[np.intp, ...]] = (
-        {tuple(sorted((face[index - 1], face[index]))) for face in triangles for index in range(3)}
-        if any(isinstance(geometry, (Line, Polyline)) for geometry in constraints.values())
-        else set()
-    )
     for name, geometry in constraints.items():
         group = result.sets.get(name)
         if group is None or not len(group.nodes):
@@ -238,7 +255,8 @@ def _verify_plate(result: MeshResult, outline: Polygon, holes: Sequence[Polygon]
 
         if isinstance(geometry, Polygon):
             area = _area_vector(geometry, f"Constraint {name!r}").length
-            if abs(float(areas[group.elements[surface_index]].sum()) - area) > tolerance * geometry.length:
+            mesh_area = sum(float(areas[index][rows].sum()) for index, rows in group.elements.items())
+            if abs(mesh_area - area) > tolerance * geometry.length:
                 raise RuntimeError(f"Constraint {name!r} does not cover its prescribed area.")
         else:
             elements = np.concatenate([result.element_blocks[index].connectivity[rows] for index, rows in group.elements.items()])
