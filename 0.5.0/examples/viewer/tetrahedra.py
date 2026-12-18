@@ -1,0 +1,40 @@
+"""Display a meshed solid and its interior cells in COMPAS Desktop."""
+
+from _meshes import add_source_group
+from _meshes import load_example
+from compas_desktop import SceneDocument
+from compas_desktop import Viewer
+from compas_desktop import ViewerConfig
+from compas_desktop import ViewportConfig
+
+from compas.geometry import Translation
+from compas.scene import Scene
+from compas.tolerance import TOL
+
+result, inputs = load_example("tets")
+volume = result.to_volmesh()
+
+x = result.nodes[:, 0]
+midpoint = float((x.min() + x.max()) / 2)
+half_cells = [cell for cell in volume.cells() if volume.cell_centroid(cell).x < midpoint - TOL.absolute]
+half_edges = [edge for cell in half_cells for edge in volume.cell_edges(cell)]
+
+(cells,) = [block for block in result.element_blocks if block.dimension == 3]
+scene = Scene(f"Solid mesh · {cells.name}")
+source = add_source_group(scene, result)
+scene.add(inputs["box"], parent=source, name="Unmeshed box", color="83BDB8", show_edges=True, edge_color="3B7772", edge_width=1.5)
+scene.add(volume, name="Full solid", color="60A8BE", edge_color="284D59", edge_width=1)
+scene.add(
+    volume,
+    name="Cells in one half",
+    transformation=Translation.from_vector([1.5, 0, 0]),
+    cell_keys=half_cells,
+    edge_keys=half_edges,
+    show_faces=False,
+    show_cells=True,
+    color="E8AB72",
+    edge_color="65452B",
+    edge_width=1,
+)
+
+Viewer(SceneDocument(scene), config=ViewerConfig(viewport=ViewportConfig(show_grid=False))).show()
