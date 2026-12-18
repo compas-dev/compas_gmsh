@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Changed
+
+### Removed
+
+
+## [0.5.0] 2026-12-18
+
+### Added
+
 * Added real headless meshing, STEP import, option, cleanup, and installed-wheel verification.
 * Added package typing with a `py.typed` marker and blocking Pyright checks.
 * Added `mesh_surface`, `mesh_volume`, and `MeshingSession` for finite element meshing.
