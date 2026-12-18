@@ -9,9 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added real headless meshing, STEP import, option, cleanup, and installed-wheel verification.
+* Added package typing with a `py.typed` marker and blocking Pyright checks.
+* Added `mesh_surface`, `mesh_volume`, and `MeshingSession` for finite element meshing.
+* Added a shared mesh result with typed connectivity and named physical groups.
+* Added polygonal openings and conforming point, line, and area constraints for planar plate meshes.
+* Added planar footprint validation against the requested tolerance using Shapely.
+* Added COMPAS Desktop examples for inspecting plate constraints and tetrahedral cells.
+* Added conforming OCC constraints on curved shells and solids, including exterior bearing patches and oriented tetrahedral facet sides.
+* Added feature-based mesh sizing for CAD creases, curvature, and named constraint domains.
+* Added element validity and shape reports with native element tags and a configurable shape threshold.
+* Added linear element family selection, quad recombination and subdivision, and structured hex meshing.
+* Added oriented facet ownership and COMPAS VolMesh conversion for linear tetrahedra, hexahedra, prisms, and pyramids.
+* Added repeatable mesh benchmarks and COMPAS Desktop screenshots for the documentation examples.
+
 ### Changed
 
+* Modernized the package contract for Python 3.12+, COMPAS 3, NumPy 1.26+, and the official Gmsh 5.x PyPI SDK.
+* Enabled local volume mesh sizing with Gmsh 5's Parallel Delaunay mesher.
+* Routed BRep import through the COMPAS STEP export contract with deterministic temporary-file cleanup.
+* Updated local development to use a committed uv lock and thin Invoke task aliases.
+* Updated the documentation to use strict, offline MkDocs builds and Markdown/NumPy docstrings.
+* Updated the verified macOS ARM64 CI target to the supported macOS 15 runner.
+* Updated CI and release workflows to use COMPAS Actions v2 and published COMPAS 3 dependencies.
+* Consolidated CI support files and used the project's locked Pyright for wheel typing checks.
+* Added a release PR workflow and PyPI trusted publishing for verified distributions.
+
 ### Removed
+
+* Removed the `ShapeModel` and `CSGModel` APIs for standalone solid modeling.
+* Removed `Model`, `MeshModel`, `MeshOptions`, and the element-by-element converters.
+* Removed the duplicate Conda Gmsh environment and the ambiguous GPL-3.0 wrapper license file.
 
 
 ## [0.4.6] 2026-03-17

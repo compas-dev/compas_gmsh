@@ -2,24 +2,179 @@ name: build
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  Build:
+  quality:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-        python: ["3.10", "3.11", "3.12"]
-
+        os: [ubuntu-24.04, macos-15, windows-2022]
+        python: ["3.12", "3.14"]
     steps:
-      - uses: compas-dev/compas-actions.build@v4
+      - uses: actions/checkout@v7.0.1
         with:
-          invoke_lint: true
-          invoke_test: true
-          python: ${{ matrix.python }}
+          persist-credentials: false
+      - name: Install Linux Gmsh loader dependency
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+        with:
+          python-version: ${{ matrix.python }}
+          dependency-groups: dev
+      - name: Record runtime platform
+        run: uv run python -c "import platform; print(platform.platform(), platform.machine())"
+      - name: Check style
+        run: uv run ruff check .
+      - name: Check formatting
+        run: uv run ruff format --check .
+      - name: Check typing
+        run: uv run pyright
+      - name: Run tests
+        run: uv run pytest
+      - name: Run public API docstring examples
+        run: uv run pytest --doctest-modules src/compas_gmsh
+      - name: Run headless documentation examples
+        run: |
+          uv run python docs/examples/element_families.py
+          uv run python docs/examples/plate.py
+          uv run python docs/examples/plate.py --family quad
+          uv run python docs/examples/curved_shell.py
+          uv run python docs/examples/curved_shell.py --family quad
+          uv run python docs/examples/tets.py
+          uv run python docs/examples/tets.py --family hex
+          uv run python docs/examples/layered_solid.py --family hex
+          uv run python docs/examples/layered_solid.py --family prism
+          uv run python docs/examples/bearing.py
+          uv run python docs/examples/feature_sizing.py
+          uv run python docs/examples/mesh_benchmark.py --trials 1
+
+  minimum-runtime:
+    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux Gmsh loader dependency
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      # This job resolves the minimum runtime in its own environment.
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v10.0.0
+      - name: Create isolated minimum-dependency environment
+        run: uv venv --python 3.12 "${{ runner.temp }}/minimum-env"
+      - name: Install declared lower bounds
+        run: >-
+          uv pip install --python "${{ runner.temp }}/minimum-env"
+          --requirement .github/ci/minimum-requirements.txt
+      - name: Install wrapper without changing minimum dependency resolution
+        run: uv pip install --python "${{ runner.temp }}/minimum-env" --no-deps .
+      - name: Record minimum runtime platform and versions
+        run: >-
+          uv run --python "${{ runner.temp }}/minimum-env" --no-project python -c
+          "import compas, gmsh, numpy, platform;
+          print(platform.platform(), platform.machine(), compas.__version__, gmsh.__version__, numpy.__version__)"
+      - name: Run tests with minimum dependencies
+        run: uv run --python "${{ runner.temp }}/minimum-env" --no-project python -m pytest
+
+  occ-integration:
+    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+        with:
+          python-version: "3.12"
+          management-tool: conda
+          conda-environment: compas-gmsh-occ
+          environment-file: .github/ci/environment-occ.yml
+      - name: Install Linux Gmsh loader dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - name: Synchronize locked wrapper dependencies
+        shell: bash -el {0}
+        run: VIRTUAL_ENV="$CONDA_PREFIX" uv sync --active --inexact --locked --group test
+      - name: Install COMPAS OCC 1.6.0
+        shell: bash -el {0}
+        run: >-
+          uv pip install --python "$CONDA_PREFIX/bin/python" --no-deps
+          "compas_occ @ git+https://github.com/compas-dev/compas_occ.git@v1.6.0"
+      - name: Verify BRep STEP exchange
+        shell: bash -el {0}
+        run: VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync python docs/examples/brep_cleanup.py
+
+  distributions:
+    needs: [quality, minimum-runtime, occ-integration]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux Gmsh loader dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglu1-mesa
+      - uses: compas-dev/compas-actions/setup-python@v2.0.1
+        with:
+          python-version: "3.12"
+          dependency-groups: dev
+      - name: Build distributions outside the checkout
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/source" "${RUNNER_TEMP}/dist"
+          git archive HEAD | tar -xf - -C "${RUNNER_TEMP}/source"
+          uv build --out-dir "${RUNNER_TEMP}/dist" "${RUNNER_TEMP}/source"
+      - name: Verify and install the exact wheel
+        shell: bash
+        run: |
+          uv run python .github/ci/verify_distributions.py "${RUNNER_TEMP}/dist"
+          uv run twine check --strict "${RUNNER_TEMP}"/dist/*
+          uv venv --python 3.12 "${RUNNER_TEMP}/wheel-env"
+          wheel_python="${RUNNER_TEMP}/wheel-env/bin/python"
+          uv pip install --python "$wheel_python" "${RUNNER_TEMP}"/dist/*.whl
+          cp .github/ci/installed_{runtime,typing}_consumer.py "$RUNNER_TEMP/"
+          cd "${RUNNER_TEMP}"
+          "$wheel_python" installed_runtime_consumer.py
+          # Use the project's locked Pyright to inspect the installed wheel.
+          PYTHONPATH=$("$wheel_python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          export PYTHONPATH
+          uv run --project "$GITHUB_WORKSPACE" pyright --pythonpath "$wheel_python" installed_typing_consumer.py
+          uv run --project "$GITHUB_WORKSPACE" pyright --pythonpath "$wheel_python" --verifytypes compas_gmsh --ignoreexternal
+      - name: Install and exercise the exact source distribution
+        shell: bash
+        run: |
+          uv venv --python 3.12 "${RUNNER_TEMP}/sdist-env"
+          uv pip install --python "${RUNNER_TEMP}/sdist-env/bin/python" "${RUNNER_TEMP}"/dist/*.tar.gz
+          cd "${RUNNER_TEMP}"
+          "${RUNNER_TEMP}/sdist-env/bin/python" installed_runtime_consumer.py
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: verified-python-package-distributions
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error

@@ -1,8 +1,17 @@
-# compas_gmsh
+# COMPAS Gmsh
 
-![COMPAS OCC](assets/images/grid.png)
+![Finite element mesh of a plate](assets/images/plate.png)
 
-`compas_gmsh` provides an easy-to-use
-COMPAS-based wrapper for the Python bindings of [Gmsh](https://gmsh.info/),
-which is an open source 3D finite element mesh generator with a built-in CAD engine and post-processor.
-With `compas_gmsh`, you can easily generate high-quality meshes for COMPAS primitives, shapes, surfaces, breps, and mesh data structures.
+`compas_gmsh` generates finite element meshes for COMPAS using the official
+[Gmsh](https://gmsh.info/) Python SDK.
+
+The package supports:
+
+- planar and solid mesh generation;
+- shared node coordinates, typed element connectivity, and named mesh sets;
+- conversion of first-order surface meshes to COMPAS `Mesh`;
+- STEP import, including temporary STEP exchange from a COMPAS BRep; and
+- direct access to the underlying Gmsh model, mesh, and OCC APIs for advanced meshing workflows.
+
+All automated runtime checks are headless. The wrapper does not open the Gmsh
+GUI or bundle the Gmsh SDK.

@@ -1,65 +1,33 @@
-from compas_viewer import Viewer
+"""Mesh a plate with an opening and named load and support domains."""
 
-from compas.colors import Color
-from compas.datastructures import Mesh
+from argparse import ArgumentParser
+
 from compas.geometry import Line
 from compas.geometry import Point
-from compas.geometry import Vector
-from compas_gmsh.models import MeshModel
+from compas.geometry import Polygon
+from compas_gmsh import mesh_surface
 
-# ==============================================================================
-# Make a plate mesh
-# ==============================================================================
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--family", choices=("triangle", "quad", "mixed"), default="triangle")
+options = parser.parse_args()
 
-mesh = Mesh.from_meshgrid(dx=10, nx=5)
-plate = mesh.thickened(0.3)
-
-# ==============================================================================
-# GMSH model
-# ==============================================================================
-
-model = MeshModel.from_mesh(plate, targetlength=2.0)
-
-# =============================================================================
-# Target lengths
-# =============================================================================
-
-poa = list(mesh.vertices_where({"x": 4.0, "y": 4.0}))[0]
-model.mesh_targetlength_at_vertex(poa, 0.01)
-
-for vertex in mesh.vertices_on_boundary():
-    for point in model.find_points_at_xy(mesh.vertex_coordinates(vertex)):
-        model.mesh_targetlength_at_point(point, 0.1)
-
-for vertex in mesh.vertices_where({"vertex_degree": 2}):
-    tag = model.find_point_at_vertex(vertex)
-    model.mesh_targetlength_at_point(tag, 0.1)
-
-model.generate_mesh()
-
-# ==============================================================================
-# COMPAS mesh
-# ==============================================================================
-
-mesh = model.mesh_to_compas()
-
-# ==============================================================================
-# Viz
-# ==============================================================================
-
-viewer = Viewer()
-
-viewer.renderer.camera.target = [5, 5, 0]
-viewer.renderer.camera.position = [5, -6, 7]
-
-viewer.scene.add(mesh, show_points=False)
-
-poa = Point(*plate.vertex_coordinates(poa))
-start = poa + Vector(0, 0, 1)
-vector = Vector(0, 0, -1)
-load = Line.from_point_and_vector(start, vector)
-
-viewer.scene.add(poa, pointsize=20)
-viewer.scene.add(load, linecolor=Color.red(), lineswidth=5, show_points=False)
-
-viewer.show()
+plate = Polygon.from_rectangle([0, 0, 0], 8, 6)
+opening = Polygon.from_rectangle([1, 1, 0], 1, 1)
+footprint = Polygon.from_rectangle([4, 2, 0], 2, 2)
+point_load = Point(3.5, 4, 0)
+line_support = Line([3, 3, 0], [7, 3, 0])
+result = mesh_surface(
+    plate,
+    size=0.35,
+    family=options.family,
+    holes=[opening],
+    constraints={
+        "point_load": point_load,
+        "line_support": line_support,
+        "pressure": footprint,
+    },
+)
+mesh = result.to_mesh()
+print(mesh.number_of_vertices(), mesh.number_of_faces())
+for name, group in result.sets.items():
+    print(name, len(group.nodes))

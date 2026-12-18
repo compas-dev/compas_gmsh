@@ -1,29 +1,19 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-
+about: Report a reproducible COMPAS Gmsh problem
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+## Reproduction
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Context [e.g. ST3, Rhino, Blender, ...]
-2. Sample script
-3. Sample data
-4. See error
+Share a minimal script and, if needed, a small geometry file that reproduces the issue. Include any relevant meshing settings and the full error or unexpected result.
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+## Expected behavior
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+Describe the mesh or behavior you expected.
 
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Python version [e.g. 2.7]
- - Python package manager [e.g. macports, pip, conda]
+## Environment
 
-**Additional context**
-Add any other context about the problem here.
+- Operating system and architecture
+- Python version
+- `compas_gmsh`, `compas`, and `gmsh` versions
+- `compas_occ` version if the issue involves COMPAS BRep import

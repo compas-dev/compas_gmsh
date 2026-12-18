@@ -1,21 +1,11 @@
-<!-- Thank you for your pull request!  -->
-<!-- Please start by describing your change in a few sentences. -->
-<!-- You can erase any parts of this template not applicable to your Pull Request. -->
+## Summary
 
-### What type of change is this?
+<!-- Describe the change and call out any public API or mesh result changes. -->
 
-- [ ] Bug fix in a **backwards-compatible** manner.
-- [ ] New feature in a **backwards-compatible** manner.
-- [ ] Breaking change: bug fix or new feature that involve incompatible API changes.
-- [ ] Other (e.g. doc update, configuration, etc)
+## Verification
 
-### Checklist
+- [ ] I ran `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pyright`.
+- [ ] I updated the affected examples and ran `uv run --group docs mkdocs build --strict` if the documentation changed.
+- [ ] I updated the `Unreleased` section in `CHANGELOG.md`.
 
-_Put an `x` in the boxes that apply. You can also fill these out after creating the PR. If you're unsure about any of them, don't hesitate to ask. We're here to help! This is simply a reminder of what we are going to look for before merging your code._
-
-- [ ] I added a line to the `CHANGELOG.md` file in the `Unreleased` section under the most fitting heading (e.g. `Added`, `Changed`, `Removed`).
-- [ ] I ran all tests on my computer and it's all green (i.e. `invoke test`).
-- [ ] I ran lint on my computer and there are no errors (i.e. `invoke lint`).
-- [ ] I added new functions/classes and made them available on a second-level import, e.g. `compas.datastructures.Mesh`.
-- [ ] I have added tests that prove my fix is effective or that my feature works.
-- [ ] I have added necessary documentation (if appropriate)
+<!-- Note any checks that could not run locally, especially native OCC or platform checks. -->
