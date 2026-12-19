@@ -1082,13 +1082,14 @@
 </ul>
 </div>
 <h2 id="run-the-viewer-examples">Run the Viewer examples<a class="headerlink" href="#run-the-viewer-examples" title="Permanent link">¤</a></h2>
-<p>Run the commands from the repository root. The headless examples use the
-<a href="../installation/#development">project environment</a>. For the Viewer scripts,
-use a Python environment with <code>compas_gmsh</code>, <code>compas_desktop</code>, and the COMPAS
+<p>Copy the complete COMPAS Desktop code block from any example into a <code>.py</code> file
+and run the command shown from the directory where you saved it. Each script
+creates its own geometry and mesh and opens the Viewer.</p>
+<p>Use a Python environment with <code>compas_gmsh</code>, <code>compas_desktop</code>, and the COMPAS
 version required by your Desktop installation. The curved shell Viewer and
-both BRep import scripts also require <code>compas_occ</code> with its Open CASCADE bindings.</p>
-<p>Keep the repository directory structure when running a Viewer script. It
-loads the corresponding headless script through the <a href="viewer/_meshes.py">shared Viewer helper</a>.</p>
+both BRep import scripts also require <code>compas_occ</code> with its Open CASCADE bindings.
+The headless commands on the example pages use the
+<a href="../installation/#development">project environment</a> from the repository root.</p>
 
 
 

@@ -1,17 +1,29 @@
 """Display a meshed solid and its interior cells in COMPAS Desktop."""
 
-from _meshes import add_source_group
-from _meshes import load_example
+from argparse import ArgumentParser
+
 from compas_desktop import SceneDocument
 from compas_desktop import Viewer
 from compas_desktop import ViewerConfig
 from compas_desktop import ViewportConfig
 
+from compas.geometry import Box
+from compas.geometry import Frame
 from compas.geometry import Translation
 from compas.scene import Scene
 from compas.tolerance import TOL
+from compas_gmsh import MeshingSession
 
-result, inputs = load_example("tets")
+parser = ArgumentParser(description="Mesh a box with tetrahedra or structured hexahedra.")
+parser.add_argument("--family", choices=("tet", "hex"), default="tet")
+options = parser.parse_args()
+
+box = Box(1.0, frame=Frame([0.5, 0.5, 0.5]))
+with MeshingSession("box") as session:
+    x, y, z = box.corner(0)
+    session.model.occ.add_box(x, y, z, box.xsize, box.ysize, box.zsize)
+    result = session.mesh_volume(size=0.25, family=options.family, method="transfinite" if options.family == "hex" else None)
+
 volume = result.to_volmesh()
 
 x = result.nodes[:, 0]
@@ -21,8 +33,9 @@ half_edges = [edge for cell in half_cells for edge in volume.cell_edges(cell)]
 
 (cells,) = [block for block in result.element_blocks if block.dimension == 3]
 scene = Scene(f"Solid mesh · {cells.name}")
-source = add_source_group(scene, result)
-scene.add(inputs["box"], parent=source, name="Unmeshed box", color="83BDB8", show_edges=True, edge_color="3B7772", edge_width=1.5)
+offset = 1.3 * float(x.max() - x.min())
+source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
+scene.add(box, parent=source, name="Unmeshed box", color="83BDB8", show_edges=True, edge_color="3B7772", edge_width=1.5)
 scene.add(volume, name="Full solid", color="60A8BE", edge_color="284D59", edge_width=1)
 scene.add(
     volume,
