@@ -220,14 +220,11 @@ class MeshResult:
         --------
         Find the tetrahedra that own the facets of a bearing patch.
 
-        >>> from compas.geometry import Polygon
-        >>> from compas_gmsh import MeshingSession
+        >>> from compas.geometry import Box, Frame, Polygon
+        >>> from compas_gmsh import mesh_volume
+        >>> box = Box(1, frame=Frame([0.5, 0.5, 0.5]))
         >>> footprint = Polygon.from_rectangle([0.25, 0.25, 1], 0.5, 0.5)
-        >>> with MeshingSession() as session:
-        ...     box = (3, session.model.occ.add_box(0, 0, 0, 1, 1, 1))
-        ...     patch = (2, session.add_polygon(footprint))
-        ...     _ = session.imprint([box], {"bearing": [patch]})
-        ...     result = session.mesh_volume(size=0.4, family="tet")
+        >>> result = mesh_volume(box, size=0.4, family="tet", constraints={"bearing": footprint})
         >>> side = result.facet_sides("bearing")[0]
         >>> block, row = side.cell
         >>> set(side.nodes) <= set(result.element_blocks[block].connectivity[row])
@@ -346,10 +343,9 @@ class MeshResult:
 
         Examples
         --------
-        >>> from compas_gmsh import MeshingSession
-        >>> with MeshingSession() as session:
-        ...     _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
-        ...     result = session.mesh_volume(size=0.5, family="hex", method="transfinite")
+        >>> from compas.geometry import Box
+        >>> from compas_gmsh import mesh_volume
+        >>> result = mesh_volume(Box(1), size=0.5, family="hex", method="transfinite")
         >>> volume = result.to_volmesh()
         >>> (cell,) = list(volume.cells())[:1]
         >>> len(volume.cell_vertices(cell))

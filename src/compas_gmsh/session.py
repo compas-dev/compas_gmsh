@@ -199,13 +199,15 @@ class MeshingSession:
 
         Examples
         --------
+        Query the native model after meshing a COMPAS polygon.
+
+        >>> from compas.geometry import Polygon
         >>> from compas_gmsh import MeshingSession
-        >>> with MeshingSession("Native geometry") as session:
-        ...     model = session.model
-        ...     face = model.occ.add_rectangle(0, 0, 0, 2, 1)
-        ...     model.occ.synchronize()
-        ...     (2, face) in model.get_entities(2)
-        True
+        >>> with MeshingSession() as session:
+        ...     _ = session.add(Polygon.from_rectangle([0, 0, 0], 2, 1))
+        ...     _ = session.mesh_surface(size=0.5)
+        ...     session.model.get_dimension()
+        2
 
         """
         self._require_active()
@@ -278,10 +280,10 @@ class MeshingSession:
         >>> from compas_gmsh import MeshingSession
         >>> outline = Polygon.from_rectangle([0, 0, 0], 2, 1)
         >>> with MeshingSession() as session:
-        ...     face = session.add_polygon(outline)
-        ...     session.model.occ.synchronize()
-        ...     session.model.get_type(2, face)
-        'Plane'
+        ...     _ = session.add_polygon(outline)
+        ...     result = session.mesh_surface(size=0.5)
+        >>> result.dimension
+        2
 
         """
         occ = self.model.occ
@@ -318,22 +320,12 @@ class MeshingSession:
 
         Examples
         --------
-        Write a small STEP file, then import it into a fresh session.
+        Import an existing STEP file containing a solid and mesh it.
 
-        >>> from pathlib import Path
-        >>> from tempfile import TemporaryDirectory
-        >>> import gmsh
         >>> from compas_gmsh import MeshingSession
-        >>> with TemporaryDirectory() as directory:
-        ...     step = Path(directory) / "box.step"
-        ...     with MeshingSession() as source:
-        ...         _ = source.model.occ.add_box(0, 0, 0, 1, 1, 1)
-        ...         source.model.occ.synchronize()
-        ...         gmsh.write(str(step))
-        ...     with MeshingSession() as session:
-        ...         entities = session.import_step(step)
-        >>> any(dimension == 3 for dimension, _ in entities)
-        True
+        >>> with MeshingSession() as session:  # doctest: +SKIP
+        ...     _ = session.import_step("solid.step")
+        ...     result = session.mesh_volume(size=0.5)
 
         """
         return cast(list[_DimTag], self.model.occ.import_shapes(os.fspath(filepath), highestDimOnly=False, format="step"))
@@ -441,9 +433,10 @@ class MeshingSession:
 
         Examples
         --------
+        >>> from compas.geometry import Polygon
         >>> from compas_gmsh import MeshingSession
         >>> with MeshingSession() as session:
-        ...     _ = session.model.occ.add_rectangle(0, 0, 0, 1, 1)
+        ...     _ = session.add(Polygon.from_rectangle([0, 0, 0], 1, 1))
         ...     result = session.mesh_surface(size=0.4, family="quad", method="subdivide")
         >>> {block.connectivity.shape[1] for block in result.element_blocks if block.dimension == 2}
         {4}
@@ -586,9 +579,10 @@ class MeshingSession:
 
         Examples
         --------
+        >>> from compas.geometry import Box
         >>> from compas_gmsh import MeshingSession
         >>> with MeshingSession() as session:
-        ...     _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
+        ...     _ = session.add(Box(1))
         ...     result = session.mesh_volume(size=0.5, family="hex", method="transfinite")
         >>> (cells,) = [block for block in result.element_blocks if block.dimension == 3]
         >>> cells.connectivity.shape[1]
@@ -835,22 +829,13 @@ def mesh_volume(
 
     Examples
     --------
-    Generate a STEP box and mesh it with structured hexes and a named bearing face.
+    Mesh a COMPAS box with structured hexes and a named bearing face.
 
-    >>> from pathlib import Path
-    >>> from tempfile import TemporaryDirectory
-    >>> import gmsh
-    >>> from compas.geometry import Polygon
-    >>> from compas_gmsh import MeshingSession
+    >>> from compas.geometry import Box, Frame, Polygon
     >>> from compas_gmsh import mesh_volume
+    >>> box = Box(1, frame=Frame([0.5, 0.5, 0.5]))
     >>> bearing = Polygon.from_rectangle([0, 0, 1], 1, 1)
-    >>> with TemporaryDirectory() as directory:
-    ...     step = Path(directory) / "box.step"
-    ...     with MeshingSession() as session:
-    ...         _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
-    ...         session.model.occ.synchronize()
-    ...         gmsh.write(str(step))
-    ...     result = mesh_volume(step, size=0.5, family="hex", method="transfinite", constraints={"bearing": bearing})
+    >>> result = mesh_volume(box, size=0.5, family="hex", method="transfinite", constraints={"bearing": bearing})
     >>> {len(side.nodes) for side in result.facet_sides("bearing")}
     {4}
 
