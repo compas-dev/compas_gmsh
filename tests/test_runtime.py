@@ -22,7 +22,7 @@ def test_surface_result_survives_session_exit() -> None:
     assert len(result.node_tags) == len(result.nodes)
     assert not result.node_tags.flags.writeable
 
-    (triangles,) = [block for block in result.element_blocks if block.dimension == 2]
+    (triangles,) = result.blocks(2)
     assert triangles.order == 1
     assert triangles.connectivity.shape == (len(triangles.tags), 3)
     assert triangles.connectivity.dtype == np.intp
@@ -33,6 +33,30 @@ def test_surface_result_survives_session_exit() -> None:
     mesh = result.to_mesh()
     assert mesh.number_of_faces() == len(triangles.tags)
     assert mesh.number_of_vertices() == len(result.nodes)
+    assert result.vertices() is result.nodes
+    assert result.blocks() is result.element_blocks
+    assert result.blocks(3) == result.cells() == ()
+    assert result.faces() == tuple(tuple(row) for row in triangles.connectivity.tolist())
+    edges = result.edges()
+    assert not edges.flags.writeable
+    assert set(map(tuple, edges.tolist())) == {tuple(sorted(edge)) for edge in mesh.edges()}
+    assert len(edges) > sum(len(block.tags) for block in result.blocks(1))
+
+
+def test_block_node_access_uses_result_indices_and_unique_coordinates() -> None:
+    plate = Polygon.from_rectangle([0, 0, 0], 1, 1)
+    result = mesh_surface(plate, size=0.25)
+    (lines,) = result.blocks(1)
+    block_index = result.element_blocks.index(lines)
+    indices = result.block_node_indices(block_index)
+    coordinates = result.block_nodes(lines)
+
+    assert np.array_equal(indices, np.unique(lines.connectivity))
+    assert np.array_equal(coordinates, result.vertices()[indices])
+    assert len(indices) < len(result.vertices())
+    assert not indices.flags.writeable and not coordinates.flags.writeable
+    with pytest.raises(ValueError, match="does not belong"):
+        result.block_nodes(mesh_surface(plate, size=0.3).blocks(2)[0])
 
 
 def test_step_solid_returns_shared_tetrahedral_connectivity(tmp_path: Path) -> None:
@@ -83,6 +107,11 @@ def test_quadratic_blocks_and_named_sets_preserve_full_connectivity() -> None:
     assert np.array_equal(np.sort(support_tags), result.node_tags[support.nodes])
     assert not support.nodes.flags.writeable
     assert not edge_rows.flags.writeable
+    assert triangles.corner_count == 3
+    assert np.array_equal(result.block_node_indices(triangles), np.unique(triangles.connectivity))
+    assert {len(face) for face in result.faces()} == {3}
+    corners = set(triangles.connectivity[:, :3].ravel())
+    assert set(result.edges().ravel()) == corners < set(result.block_node_indices(triangles))
     with pytest.raises(ValueError, match="first-order triangles or quadrilaterals"):
         result.to_mesh()
 

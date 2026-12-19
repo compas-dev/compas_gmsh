@@ -865,14 +865,14 @@ def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: floa
     types, element_tags, connectivity = cast(_Elements, model.mesh.get_elements())
     for element_type, tags, node_tags_by_element in zip(types, element_tags, connectivity, strict=True):
         element_type = int(element_type)
-        name, dim, degree, node_count, _, _ = model.mesh.get_element_properties(element_type)
+        name, dim, degree, node_count, _, corner_count = model.mesh.get_element_properties(element_type)
         rows = np.argsort(tags)
         sorted_tags = tags[rows]
         indices = np.searchsorted(node_tags, node_tags_by_element.reshape(-1, node_count)[rows])
         sorted_tags.setflags(write=False)
         indices.setflags(write=False)
         block_indices[element_type] = len(blocks)
-        blocks.append(ElementBlock(element_type, name, dim, degree, sorted_tags, indices))
+        blocks.append(ElementBlock(element_type, name, dim, degree, sorted_tags, indices, corner_count=int(corner_count)))
 
     if not any(block.dimension == dimension and len(block.tags) for block in blocks):
         raise RuntimeError(f"Gmsh generated no {dimension}D elements.")
