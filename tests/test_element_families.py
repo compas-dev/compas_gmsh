@@ -58,6 +58,12 @@ def test_mixed_family_accepts_native_tetrahedra_and_prisms() -> None:
     assert volume.number_of_cells() == sum(len(block.tags) for block in blocks)
     (first, second) = blocks
     assert set(volume.cell_vertices(len(first.tags))) == set(second.connectivity[0])
+    assert result.cells() == tuple(tuple(row) for block in blocks for row in block.connectivity.tolist())
+    faces = {frozenset(face) for face in result.faces()}
+    assert len(faces) == len(result.faces())
+    assert faces == {frozenset(volume.halfface_vertices(face)) for face in volume.halffaces()}
+    assert len(faces) > sum(len(block.tags) for block in result.blocks(2))
+    assert {tuple(edge) for edge in result.edges().tolist()} == {tuple(sorted(edge)) for edge in volume.edges()}
 
 
 def test_quad_family_restores_recombination_options() -> None:

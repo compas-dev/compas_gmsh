@@ -24,19 +24,25 @@ as the solver input. Keep the lower-dimensional blocks and named sets
 available for boundary conditions and loads.
 
 ```python
-nodes = result.nodes
-connectivity_by_type = {block.element_type: block.connectivity for block in result.element_blocks if block.dimension == result.dimension}
+nodes = result.vertices()
+blocks = result.blocks(result.dimension)
+connectivity_by_type = {block.element_type: block.connectivity for block in blocks}
+first_block_nodes = result.block_nodes(blocks[0])
 ```
 
-These are references to the result's read-only arrays. The backend adapter
+The node table and connectivity are read-only. `block_nodes()` returns the
+unique coordinates referenced by the selected block, in the order returned by
+`block_node_indices()`. The backend adapter
 can pass them through if it accepts zero-based indices and Gmsh node
 ordering. Translate numbering and local node order where the backend
 requires a different convention. For a solid surface load,
 `result.facet_sides(name)` also provides the owning cells and outward
 node loops directly from the result.
 
-Use `result.to_mesh()` for a COMPAS surface mesh or `result.to_volmesh()`
-for a COMPAS volume mesh when you need topology queries or mesh editing.
+Use `result.edges()` and `result.faces()` for unique corner connectivity,
+including interior edges and faces. `result.cells()` keeps the full volume
+element connectivity. For mesh editing, use `result.to_mesh()` for a COMPAS
+surface mesh or `result.to_volmesh()` for a COMPAS volume mesh.
 These conversions build independent data structures with connectivity
 and adjacency information.
 
