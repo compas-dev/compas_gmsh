@@ -24,9 +24,9 @@ uv run --locked python docs/examples/tets.py
 ## COMPAS Desktop script
 
 ```sh
-python docs/examples/viewer/tetrahedra.py
+python tetrahedra.py
 ```
 
-```{.python title="viewer/tetrahedra.py"}
+```{.python title="tetrahedra.py"}
 --8<-- "docs/examples/viewer/tetrahedra.py"
 ```

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * The `/latest/` documentation now tracks `main`, and the site defaults to `/stable/` for the latest release.
 * Restored the table of contents on the API reference pages.
+* Made the COMPAS Desktop examples runnable as standalone scripts.
 
 ### Removed
 

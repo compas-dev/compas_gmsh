@@ -25,9 +25,9 @@ uv run --locked python docs/examples/curved_shell.py --family quad
 Run the Viewer with `compas_occ` installed to display the original BReps.
 
 ```sh
-python docs/examples/viewer/curved_shell.py --family quad
+python curved_shell.py --family quad
 ```
 
-```{.python title="viewer/curved_shell.py"}
+```{.python title="curved_shell.py"}
 --8<-- "docs/examples/viewer/curved_shell.py"
 ```

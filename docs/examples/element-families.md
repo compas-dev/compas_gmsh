@@ -23,9 +23,9 @@ uv run --locked python docs/examples/element_families.py
 ## COMPAS Desktop script
 
 ```sh
-python docs/examples/viewer/element_families.py
+python element_families.py
 ```
 
-```{.python title="viewer/element_families.py"}
+```{.python title="element_families.py"}
 --8<-- "docs/examples/viewer/element_families.py"
 ```

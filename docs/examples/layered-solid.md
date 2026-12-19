@@ -20,9 +20,9 @@ uv run --locked python docs/examples/layered_solid.py --family prism
 ## COMPAS Desktop script
 
 ```sh
-python docs/examples/viewer/layered_solid.py --family prism
+python layered_solid.py --family prism
 ```
 
-```{.python title="viewer/layered_solid.py"}
+```{.python title="layered_solid.py"}
 --8<-- "docs/examples/viewer/layered_solid.py"
 ```

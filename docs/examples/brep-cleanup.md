@@ -23,9 +23,9 @@ python docs/examples/brep_cleanup.py
 ## COMPAS Desktop script
 
 ```sh
-python docs/examples/viewer/brep_cleanup.py
+python brep_cleanup.py
 ```
 
-```{.python title="viewer/brep_cleanup.py"}
+```{.python title="brep_cleanup.py"}
 --8<-- "docs/examples/viewer/brep_cleanup.py"
 ```

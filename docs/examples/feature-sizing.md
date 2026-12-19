@@ -20,9 +20,9 @@ uv run --locked python docs/examples/feature_sizing.py
 ## COMPAS Desktop script
 
 ```sh
-python docs/examples/viewer/feature_sizing.py
+python feature_sizing.py
 ```
 
-```{.python title="viewer/feature_sizing.py"}
+```{.python title="feature_sizing.py"}
 --8<-- "docs/examples/viewer/feature_sizing.py"
 ```

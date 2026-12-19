@@ -22,9 +22,9 @@ uv run --locked python docs/examples/plate.py
 ## COMPAS Desktop script
 
 ```sh
-python docs/examples/viewer/plate.py
+python plate.py
 ```
 
-```{.python title="viewer/plate.py"}
+```{.python title="plate.py"}
 --8<-- "docs/examples/viewer/plate.py"
 ```
