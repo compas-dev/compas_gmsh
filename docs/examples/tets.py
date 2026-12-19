@@ -12,8 +12,7 @@ options = parser.parse_args()
 
 box = Box(1.0, frame=Frame([0.5, 0.5, 0.5]))
 with MeshingSession("box") as session:
-    x, y, z = box.corner(0)
-    session.model.occ.add_box(x, y, z, box.xsize, box.ysize, box.zsize)
+    session.add(box)
     result = session.mesh_volume(size=0.25, family=options.family, method="transfinite" if options.family == "hex" else None)
 
 (cells,) = [block for block in result.element_blocks if block.dimension == 3]

@@ -8,6 +8,7 @@
 The package supports:
 
 - planar and solid mesh generation;
+- COMPAS geometry, `Mesh`, and `VolMesh` as meshing inputs;
 - shared node coordinates, typed element connectivity, and named mesh sets;
 - conversion of first-order surface meshes to COMPAS `Mesh`;
 - STEP file import and COMPAS BRep import; and

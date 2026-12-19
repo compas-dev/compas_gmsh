@@ -24,19 +24,25 @@ as the solver input. Keep the lower-dimensional blocks and named sets
 available for boundary conditions and loads.
 
 ```python
-nodes = result.nodes
-connectivity_by_type = {block.element_type: block.connectivity for block in result.element_blocks if block.dimension == result.dimension}
+nodes = result.vertices()
+blocks = result.blocks(result.dimension)
+connectivity_by_type = {block.element_type: block.connectivity for block in blocks}
+first_block_nodes = result.block_nodes(blocks[0])
 ```
 
-These are references to the result's read-only arrays. The backend adapter
+The node table and connectivity are read-only. `block_nodes()` returns the
+unique coordinates referenced by the selected block, in the order returned by
+`block_node_indices()`. The backend adapter
 can pass them through if it accepts zero-based indices and Gmsh node
 ordering. Translate numbering and local node order where the backend
 requires a different convention. For a solid surface load,
 `result.facet_sides(name)` also provides the owning cells and outward
 node loops directly from the result.
 
-Use `result.to_mesh()` for a COMPAS surface mesh or `result.to_volmesh()`
-for a COMPAS volume mesh when you need topology queries or mesh editing.
+Use `result.edges()` and `result.faces()` for unique corner connectivity,
+including interior edges and faces. `result.cells()` keeps the full volume
+element connectivity. For mesh editing, use `result.to_mesh()` for a COMPAS
+surface mesh or `result.to_volmesh()` for a COMPAS volume mesh.
 These conversions build independent data structures with connectivity
 and adjacency information.
 
@@ -77,13 +83,36 @@ plate. The caller supplies the pressure footprint and assigns the load values in
 the FE model. Mesh indices belong to an individual result, so use the names to
 retrieve the sets again after remeshing.
 
-## Imprint constraints on a curved shell
+## Add geometry and constraints in a session
 
-Create or import the shell and its constraints as OCC entities in a `MeshingSession`.
-Use `session.imprint(domains, constraints)` before meshing. Both arguments use
-Gmsh dimension and tag pairs. Curves and patches must follow the actual shell
-geometry. The method resolves the new entity tags after fragmentation and
-registers each named group for use through `result.sets`.
+Use `session.add(geometry)` to add COMPAS objects and then call
+`session.mesh_surface()` or `session.mesh_volume()`. A `Mesh` supplies faceted
+surfaces and a `VolMesh` supplies volumes with shared cell interfaces. Use
+planar faces for both data structures.
+
+When you have named constraints, pass the domain and the COMPAS constraint
+objects together to `session.imprint()` before meshing.
+
+```python
+from compas.geometry import Line, Point, Polygon
+from compas_gmsh import MeshingSession
+
+panel = Polygon.from_rectangle([0, 0, 0], 2, 1)
+with MeshingSession() as session:
+    session.imprint(
+        panel,
+        {
+            "load": Point(1, 0.5, 0),
+            "support": Line([0, 0, 0], [0, 1, 0]),
+        },
+    )
+    result = session.mesh_surface(size=0.25)
+
+load_nodes = result.sets["load"].nodes
+```
+
+The same call accepts an existing shell BRep and constraints that follow the
+shell geometry. The names carry through to `result.sets` after meshing.
 
 The [cylindrical shell example](examples/curved_shell.py) imprints a point and an
 arc together with a cylindrical pressure patch. The point and arc meet at a
@@ -91,15 +120,17 @@ shared mesh node.
 
 ## Mesh a solid
 
-Pass a STEP path or a COMPAS BRep to `mesh_volume()`. For a COMPAS BRep,
+Pass a COMPAS solid such as `Box` or `Cylinder`, a solid `Brep`, a `VolMesh`, or
+a STEP path to `mesh_volume()`. For a COMPAS BRep,
 the package uses a temporary Open CASCADE `.brep` file if the backend
 supports that export. Other backends use STEP. The temporary file is
 removed even if import fails.
 
 ```python
+from compas.geometry import Box
 from compas_gmsh import mesh_volume
 
-result = mesh_volume("solid.step", size=0.25)
+result = mesh_volume(Box(2, 1, 1), size=0.25)
 for block in result.element_blocks:
     if block.dimension == 3:
         print(block.name, len(block.connectivity))
@@ -232,9 +263,9 @@ with a mesh convergence study for the response of interest.
 
 ## Access the native Gmsh model
 
-Use `MeshingSession` when you need to build geometry, establish physical
-groups, or configure meshing with native Gmsh calls. The high-level
-`mesh_surface()` and `mesh_volume()` functions manage a session internally.
+Use `session.model` for advanced Gmsh operations such as setting up a manual
+transfinite mesh or controlling the layers of a sweep. The `mesh_surface()`
+and `mesh_volume()` functions manage a session internally.
 
 ### Why a context manager?
 
@@ -260,13 +291,12 @@ closed.
 ### Build a model and read its named sets
 
 ```python
+from compas.geometry import Polygon
 from compas_gmsh import MeshingSession
 
+plate = Polygon.from_rectangle([0, 0, 0], 1, 1)
 with MeshingSession("plate") as session:
-    model = session.model
-    plate = model.occ.add_rectangle(0.0, 0.0, 0.0, 1.0, 1.0)
-    model.occ.synchronize()
-    model.add_physical_group(2, [plate], name="plate")
+    session.imprint(plate, {"plate": plate})
     result = session.mesh_surface(size=0.2)
 
 plate_set = result.sets["plate"]

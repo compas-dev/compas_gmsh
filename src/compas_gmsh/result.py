@@ -2,6 +2,7 @@
 
 """Detached finite element meshes, named sets, and oriented facet ownership."""
 
+from collections.abc import Iterator
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TypeAlias
@@ -13,6 +14,7 @@ from compas.datastructures import Mesh
 from compas.datastructures import VolMesh
 
 from ._elements import CELL_FACES
+from ._elements import CELL_TYPES_BY_FAMILY
 from ._elements import SURFACE_FAMILIES
 from ._elements import polygon_area_vectors
 from .quality import MeshQuality
@@ -43,13 +45,16 @@ class ElementBlock:
     connectivity : numpy.ndarray
         One row per element. Column values are zero-based indices into
         `MeshResult.nodes` in Gmsh order, including higher-order nodes.
+    corner_count : int or None
+        Number of primary nodes per element. The corner nodes come first in
+        each connectivity row. `None` is allowed for manually created blocks.
 
     Examples
     --------
     >>> from compas.geometry import Polygon
     >>> from compas_gmsh import mesh_surface
     >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1), family="triangle")
-    >>> (triangles,) = [block for block in result.element_blocks if block.dimension == 2]
+    >>> (triangles,) = result.blocks(2)
     >>> triangles.order, triangles.connectivity.shape[1]
     (1, 3)
 
@@ -61,6 +66,7 @@ class ElementBlock:
     order: int
     tags: Tags
     connectivity: Indices
+    corner_count: int | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -161,9 +167,9 @@ class MeshResult:
     -----
     The meshing functions return read-only arrays and mappings. Indices are
     local to a single result and can change when the geometry is remeshed.
-    An FE adapter can read coordinates, connectivity, and named sets from
-    this result. Use `to_mesh()` or `to_volmesh()` to build a separate COMPAS
-    data structure for topology queries or mesh editing.
+    Use `vertices()`, `edges()`, `faces()`, or `cells()` to read mesh geometry
+    and topology. Use `to_mesh()` or `to_volmesh()` to build a separate COMPAS
+    data structure for mesh editing.
 
     Examples
     --------
@@ -172,7 +178,7 @@ class MeshResult:
     >>> from compas.geometry import Polygon
     >>> from compas_gmsh import mesh_surface
     >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1), family="triangle")
-    >>> block = next(block for block in result.element_blocks if block.dimension == 2)
+    >>> (block,) = result.blocks(2)
     >>> indices = block.connectivity[0]
     >>> result.nodes[indices].shape, result.node_tags[indices].shape
     ((3, 3), (3,))
@@ -185,6 +191,163 @@ class MeshResult:
     element_blocks: tuple[ElementBlock, ...]
     sets: Mapping[str, MeshSet]
     quality: MeshQuality | None = None
+
+    def blocks(self, dimension: int | None = None) -> tuple[ElementBlock, ...]:
+        """Return element blocks of a topological dimension in result order.
+
+        Parameters
+        ----------
+        dimension
+            `0` for point elements, `1` for line elements, `2` for surface
+            elements, or `3` for volume elements. `None` returns every block.
+
+        Returns
+        -------
+        tuple[ElementBlock, ...]
+            Matching blocks, with full connectivity in native Gmsh order.
+
+        """
+        if dimension is None:
+            return self.element_blocks
+        return tuple(block for block in self.element_blocks if block.dimension == dimension)
+
+    def block_node_indices(self, block: int | ElementBlock) -> Indices:
+        """Return the unique result node indices referenced by a block.
+
+        Parameters
+        ----------
+        block
+            An index in `element_blocks` or a block from this result.
+
+        Returns
+        -------
+        numpy.ndarray
+            Read-only indices in ascending result order, including higher-order
+            nodes.
+
+        Raises
+        ------
+        IndexError
+            If the block index is out of range.
+        ValueError
+            If the block belongs to another result.
+
+        """
+        if isinstance(block, ElementBlock):
+            if block not in self.element_blocks:
+                raise ValueError("The element block does not belong to this result.")
+        else:
+            block = self.element_blocks[block]
+        indices = np.unique(block.connectivity)
+        indices.setflags(write=False)
+        return indices
+
+    def block_nodes(self, block: int | ElementBlock) -> Coordinates:
+        """Return the coordinates of the unique nodes referenced by a block.
+
+        Parameters
+        ----------
+        block
+            An index in `element_blocks` or a block from this result.
+
+        Returns
+        -------
+        numpy.ndarray
+            Read-only coordinates of shape `(n, 3)`, ordered by
+            `block_node_indices(block)`.
+
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1))
+        >>> (surface,) = result.blocks(2)
+        >>> points = result.block_nodes(surface)
+        >>> points.shape == (len(result.block_node_indices(surface)), 3)
+        True
+
+        """
+        coordinates = self.nodes[self.block_node_indices(block)]
+        coordinates.setflags(write=False)
+        return coordinates
+
+    def vertices(self) -> Coordinates:
+        """Return the shared node coordinate array, indexed by mesh connectivity.
+
+        Returns
+        -------
+        numpy.ndarray
+            Coordinates of shape `(n, 3)`, including higher-order nodes.
+
+        """
+        return self.nodes
+
+    def edges(self) -> Indices:
+        """Return the unique mesh edges, including interior and embedded edges.
+
+        Returns
+        -------
+        numpy.ndarray
+            Read-only connectivity of shape `(n, 2)` into `vertices()`. Each
+            undirected edge is represented by its two corner indices in
+            ascending order. Use `blocks(1)` for explicit line elements with
+            their original connectivity.
+
+        """
+        edges = {tuple(sorted((int(row[0]), int(row[1])))) for block in self.blocks(1) for row in block.connectivity}
+        for face in self._face_corners():
+            edges.update((min(u, v), max(u, v)) for u, v in zip(face, (*face[1:], face[0])))
+        indices = np.asarray(sorted(edges), dtype=np.intp).reshape(-1, 2)
+        indices.setflags(write=False)
+        return indices
+
+    def faces(self) -> tuple[tuple[int, ...], ...]:
+        """Return the unique mesh faces, including internal volume interfaces.
+
+        Returns
+        -------
+        tuple[tuple[int, ...], ...]
+            Corner loops indexing `vertices()`. Explicit surface elements take
+            precedence when a face also belongs to a cell. Shared cell faces
+            appear once. Use `facet_sides()` for winding relative to owners
+            and `blocks(2)` for full surface element connectivity.
+
+        """
+        faces: dict[tuple[int, ...], tuple[int, ...]] = {}
+        for face in self._face_corners():
+            faces.setdefault(tuple(sorted(face)), face)
+        return tuple(faces.values())
+
+    def cells(self) -> tuple[tuple[int, ...], ...]:
+        """Return volume cell connectivity in block and row order.
+
+        Returns
+        -------
+        tuple[tuple[int, ...], ...]
+            Node indices into `vertices()` in native element order. Rows may
+            have different lengths and include higher-order nodes. Surface
+            results return an empty tuple.
+
+        """
+        return tuple(tuple(row) for block in self.blocks(3) for row in block.connectivity.tolist())
+
+    def _face_corners(self) -> Iterator[tuple[int, ...]]:
+        for block in self.blocks(2):
+            count = block.corner_count
+            if count is None and block.order > 1:
+                count = {"Triangle": 3, "Quadrilateral": 4}.get(block.name.partition(" ")[0])
+                if count is None:
+                    raise ValueError(f"Corner count is required for {block.name!r}.")
+            for row in block.connectivity[:, :count].tolist():
+                yield tuple(row)
+
+        for block in self.blocks(3):
+            element_type = CELL_TYPES_BY_FAMILY.get(block.name.partition(" ")[0], block.element_type)
+            if element_type not in CELL_FACES:
+                raise ValueError(f"Face topology is unavailable for {block.name!r}.")
+            for row in block.connectivity.tolist():
+                for face in CELL_FACES[element_type]:
+                    yield tuple(row[index] for index in face)
 
     def facet_sides(self, name: str) -> tuple[FacetSide, ...]:
         """Find the owning cells and outward winding of a named facet set.
@@ -220,14 +383,11 @@ class MeshResult:
         --------
         Find the tetrahedra that own the facets of a bearing patch.
 
-        >>> from compas.geometry import Polygon
-        >>> from compas_gmsh import MeshingSession
+        >>> from compas.geometry import Box, Frame, Polygon
+        >>> from compas_gmsh import mesh_volume
+        >>> box = Box(1, frame=Frame([0.5, 0.5, 0.5]))
         >>> footprint = Polygon.from_rectangle([0.25, 0.25, 1], 0.5, 0.5)
-        >>> with MeshingSession() as session:
-        ...     box = (3, session.model.occ.add_box(0, 0, 0, 1, 1, 1))
-        ...     patch = (2, session.add_polygon(footprint))
-        ...     _ = session.imprint([box], {"bearing": [patch]})
-        ...     result = session.mesh_volume(size=0.4, family="tet")
+        >>> result = mesh_volume(box, size=0.4, family="tet", constraints={"bearing": footprint})
         >>> side = result.facet_sides("bearing")[0]
         >>> block, row = side.cell
         >>> set(side.nodes) <= set(result.element_blocks[block].connectivity[row])
@@ -317,9 +477,7 @@ class MeshResult:
             raise ValueError("Only surface results can be converted to a COMPAS Mesh.")
 
         faces: list[list[int]] = []
-        for block in self.element_blocks:
-            if block.dimension != 2:
-                continue
+        for block in self.blocks(2):
             if block.order != 1 or block.connectivity.shape[1] not in (3, 4):
                 raise ValueError("A COMPAS Mesh requires first-order triangles or quadrilaterals.")
             faces.extend(block.connectivity.tolist())
@@ -346,10 +504,9 @@ class MeshResult:
 
         Examples
         --------
-        >>> from compas_gmsh import MeshingSession
-        >>> with MeshingSession() as session:
-        ...     _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
-        ...     result = session.mesh_volume(size=0.5, family="hex", method="transfinite")
+        >>> from compas.geometry import Box
+        >>> from compas_gmsh import mesh_volume
+        >>> result = mesh_volume(Box(1), size=0.5, family="hex", method="transfinite")
         >>> volume = result.to_volmesh()
         >>> (cell,) = list(volume.cells())[:1]
         >>> len(volume.cell_vertices(cell))
@@ -360,9 +517,7 @@ class MeshResult:
             raise ValueError("Only volume results can be converted to a COMPAS VolMesh.")
 
         cells: list[list[list[int]]] = []
-        for block in self.element_blocks:
-            if block.dimension != 3:
-                continue
+        for block in self.blocks(3):
             if block.element_type not in CELL_FACES or block.order != 1:
                 raise ValueError("A COMPAS VolMesh requires linear tetrahedra, hexahedra, prisms, or pyramids.")
             faces = CELL_FACES[block.element_type]

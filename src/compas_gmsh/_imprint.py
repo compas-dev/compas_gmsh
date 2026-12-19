@@ -26,8 +26,8 @@ def attached_entities(model: type[gmsh.model], domains: set[_DimTag]) -> set[_Di
     return attached
 
 
-def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Mapping[str, Sequence[_DimTag]]) -> dict[_DimTag, tuple[_DimTag, ...]]:
-    """Fragment OCC domains and name the mesh entities belonging to each constraint."""
+def validate_imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Mapping[str, Sequence[_DimTag]]) -> list[_DimTag]:
+    """Validate and collect the entities needed before fragmenting domains."""
     if not domains or len(set(domains)) != len(domains):
         raise ValueError("Provide distinct OCC surface or volume domains to imprint.")
     dimension = domains[0][0]
@@ -38,9 +38,6 @@ def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Ma
     existing = set(cast(list[_DimTag], model.occ.get_entities()))
     if not set(domains) <= existing:
         raise ValueError("Every domain to imprint must be an existing OCC entity.")
-    if model.get_physical_groups() or model.mesh.get_max_node_tag():
-        raise RuntimeError("Imprint geometry before assigning physical groups or generating a mesh.")
-
     tools: list[_DimTag] = []
     for name, entities in constraints.items():
         if not name.strip() or "\0" in name:
@@ -53,7 +50,12 @@ def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Ma
         tools.extend(entities)
 
     domain_set = set(domains)
-    tools = list(dict.fromkeys(entity for entity in tools if entity not in domain_set))
+    return list(dict.fromkeys(entity for entity in tools if entity not in domain_set))
+
+
+def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Mapping[str, Sequence[_DimTag]], tools: Sequence[_DimTag]) -> dict[_DimTag, tuple[_DimTag, ...]]:
+    """Fragment OCC domains and name the mesh entities belonging to each constraint."""
+    dimension = domains[0][0]
     originals = [*domains, *tools]
     if len(originals) > 1:
         _, groups = cast(tuple[list[_DimTag], list[list[_DimTag]]], model.occ.fragment(domains, tools))
