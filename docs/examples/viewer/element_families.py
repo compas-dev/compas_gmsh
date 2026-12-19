@@ -60,8 +60,7 @@ def _hexagonal_plate(outline: Polygon, side: float) -> tuple[Mesh, list[int]]:
 def mesh_box(box: Box, family: Literal["tet", "hex"]) -> MeshResult:
     """Mesh the box with unstructured tetrahedra or structured hexes."""
     with MeshingSession() as session:
-        x, y, z = box.corner(0)
-        session.model.occ.add_box(x, y, z, box.xsize, box.ysize, box.zsize)
+        session.add(box)
         return session.mesh_volume(size=0.35, family=family, method="transfinite" if family == "hex" else None)
 
 
