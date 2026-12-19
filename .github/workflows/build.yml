@@ -125,9 +125,11 @@ jobs:
         run: >-
           uv pip install --python "$CONDA_PREFIX/bin/python" --no-deps
           "compas_occ @ git+https://github.com/compas-dev/compas_occ.git@v1.6.0"
-      - name: Verify BRep STEP exchange
+      - name: Verify OCC BRep import
         shell: bash -el {0}
-        run: VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync python docs/examples/brep_cleanup.py
+        run: |
+          VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync python -m pytest tests/test_brep_cleanup.py
+          VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync python docs/examples/brep_cleanup.py
 
   distributions:
     needs: [quality, minimum-runtime, occ-integration]
