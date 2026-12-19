@@ -7,13 +7,9 @@ from compas_gmsh import MeshingSession
 from compas_gmsh import MeshSizing
 
 cylinder = Cylinder(radius=2, height=2, frame=Frame([0, 0, 1]))
+footprint = Polygon.from_rectangle([-0.5, -0.5, 2], 1, 1)
 with MeshingSession("bearing cylinder") as session:
-    base = cylinder.start
-    axis = cylinder.end - base
-    volume = (3, session.model.occ.add_cylinder(base.x, base.y, base.z, axis.x, axis.y, axis.z, cylinder.radius))
-    footprint = Polygon.from_rectangle([-0.5, -0.5, 2], 1, 1)
-    patch = (2, session.add_polygon(footprint))
-    session.imprint([volume], {"bearing": [patch]})
+    session.imprint(cylinder, {"bearing": footprint})
 
     sizing = MeshSizing(
         background_size=0.75,

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Accept COMPAS geometry, `Mesh`, and `VolMesh` in meshing sessions, including COMPAS objects as named imprint constraints.
+
 ### Changed
 
 * The `/latest/` documentation now tracks `main`, and the site defaults to `/stable/` for the latest release.

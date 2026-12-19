@@ -35,11 +35,7 @@ point_load = Point(0, radius, height / 2)
 with MeshingSession("curved shell") as session:
     shell = cylindrical_face(session, shell_profile, height)
     patch = cylindrical_face(session, pressure_profile, height)
-    occ = session.model.occ
-    x, y, z = line_support.center
-    arc = (1, occ.add_circle(x, y, z, line_support.radius, angle1=line_support.start_angle, angle2=line_support.end_angle))
-    point = (0, occ.add_point(point_load.x, point_load.y, point_load.z))
-    session.imprint([shell], {"point_load": [point], "line_support": [arc], "pressure": [patch]})
+    session.imprint([shell], {"point_load": point_load, "line_support": line_support, "pressure": [patch]})
     result = session.mesh_surface(size=0.25, family=options.family, method="subdivide" if options.family == "quad" else None)
 
 for name, group in result.sets.items():

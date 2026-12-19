@@ -15,8 +15,7 @@ box = Box(2, 2, 1, frame=Frame([1, 1, 0.5]))
 with TemporaryDirectory(prefix="compas-gmsh-bearing-") as directory:
     step = Path(directory) / "block.step"
     with MeshingSession("bearing block") as session:
-        x, y, z = box.corner(0)
-        session.model.occ.add_box(x, y, z, box.xsize, box.ysize, box.zsize)
+        session.add(box)
         session.model.occ.synchronize()
         gmsh.write(str(step))
 

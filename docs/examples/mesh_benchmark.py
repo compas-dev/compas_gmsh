@@ -47,13 +47,7 @@ def _plate(session: MeshingSession, variant: Variant, dense: bool) -> MeshResult
     outline = session.add_polygon(PLATE)
     opening = session.add_polygon(OPENING)
     domains, _ = model.occ.cut([(2, outline)], [(2, opening)])
-    pressure = session.add_polygon(PRESSURE)
-    a, b = LINE_SUPPORT.start, LINE_SUPPORT.end
-    start = model.occ.add_point(a.x, a.y, a.z)
-    end = model.occ.add_point(b.x, b.y, b.z)
-    line = model.occ.add_line(start, end)
-    point = model.occ.add_point(POINT_LOAD.x, POINT_LOAD.y, POINT_LOAD.z)
-    session.imprint(domains, {"pressure": [(2, pressure)], "line_support": [(1, line)], "point_load": [(0, point)]})
+    session.imprint(domains, {"pressure": PRESSURE, "line_support": LINE_SUPPORT, "point_load": POINT_LOAD})
     size = 0.031 if dense else 0.22
     gmsh.option.set_number("Mesh.Algorithm", 5 if variant == "delaunay" else 6)
     if variant == "subdivision":
@@ -62,11 +56,7 @@ def _plate(session: MeshingSession, variant: Variant, dense: bool) -> MeshResult
 
 
 def _cylinder(session: MeshingSession, variant: Variant, dense: bool) -> MeshResult:
-    start = CYLINDER.start
-    axis = CYLINDER.end - start
-    volume = session.model.occ.add_cylinder(start.x, start.y, start.z, axis.x, axis.y, axis.z, CYLINDER.radius)
-    bearing = session.add_polygon(BEARING)
-    session.imprint([(3, volume)], {"bearing": [(2, bearing)]})
+    session.imprint(CYLINDER, {"bearing": BEARING})
     gmsh.option.set_number("Mesh.Algorithm3D", 11)
     size = 0.10 if dense else 0.40
     if variant == "uniform":
@@ -87,8 +77,7 @@ def _cylinder(session: MeshingSession, variant: Variant, dense: bool) -> MeshRes
 
 def _hex(session: MeshingSession, _variant: Variant, dense: bool) -> MeshResult:
     model = session.model
-    x, y, z = BOX.corner(0)
-    volume = model.occ.add_box(x, y, z, BOX.xsize, BOX.ysize, BOX.zsize)
+    ((_, volume),) = session.add(BOX)
     model.occ.synchronize()
     divisions = 100 if dense else 20
     for _, curve in model.get_entities(1):

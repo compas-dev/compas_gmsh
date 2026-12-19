@@ -6,6 +6,9 @@ import gmsh
 import numpy as np
 import pytest
 
+from compas.geometry import Arc
+from compas.geometry import Frame
+from compas.geometry import Point
 from compas.geometry import Polygon
 from compas_gmsh import MeshSizing
 from compas_gmsh import MeshingSession
@@ -30,11 +33,10 @@ def test_curved_shell_point_curve_and_area_share_the_shell_mesh(family: SurfaceF
     with MeshingSession() as session:
         shell = cylindrical_surface(session, pi)
         patch = cylindrical_surface(session, pi / 3)
-        occ = session.model.occ
-        curve = (1, occ.add_circle(0, 0, 1, 1, angle1=0.1, angle2=2.9))
-        point = (0, occ.add_point(0, 1, 1))
+        curve = Arc(1, 0.1, 2.9, frame=Frame([0, 0, 1]))
+        point = Point(0, 1, 1)
 
-        domains = session.imprint([shell], {"point": [point], "curve": [curve], "patch": [patch]})
+        domains = session.imprint([shell], {"point": point, "curve": curve, "patch": [patch]})
         assert len(domains[shell]) == 2
         result = session.mesh_surface(size=0.3, family=family, method=method)
 

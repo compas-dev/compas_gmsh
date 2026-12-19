@@ -49,7 +49,7 @@ def mesh_with_bearing_patches(
         raise ValueError("Bearing patches require a solid OCC model.")
 
     patches: dict[str, tuple[Frame, PlanarPolygon]] = {}
-    entities: dict[str, list[tuple[int, int]]] = {}
+    projected: dict[str, Polygon] = {}
     for name, footprint in constraints.items():
         description = f"Bearing patch {name!r}"
         normal = area_vector(footprint, description)
@@ -60,9 +60,9 @@ def mesh_with_bearing_patches(
         if not polygon.is_valid:
             raise ValueError(f"{description} must be a simple planar polygon.")
         patches[name] = (frame, polygon)
-        entities[name] = [(2, session.add_polygon(Polygon(points)))]
+        projected[name] = Polygon(points)
 
-    session.imprint(solids, entities)
+    session.imprint(solids, projected)
     result = session.mesh_volume(size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method)
     for name, (frame, polygon) in patches.items():
         _verify_bearing_patch(result, name, frame, polygon, tolerance)
