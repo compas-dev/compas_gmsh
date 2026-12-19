@@ -91,9 +91,10 @@ shared mesh node.
 
 ## Mesh a solid
 
-Pass a STEP path or a COMPAS BRep to `mesh_volume()`. A BRep needs a working
-STEP exporter such as COMPAS OCC. The package removes the intermediate STEP
-file after import, including on error.
+Pass a STEP path or a COMPAS BRep to `mesh_volume()`. For a COMPAS BRep,
+the package uses a temporary Open CASCADE `.brep` file if the backend
+supports that export. Other backends use STEP. The temporary file is
+removed even if import fails.
 
 ```python
 from compas_gmsh import mesh_volume
