@@ -1,14 +1,14 @@
 # Mesh benchmarks
 
-The [benchmark script](examples/mesh_benchmark.py) exercises mesh generation,
+The [benchmark script](benchmarks/mesh_benchmark.py) exercises mesh generation,
 element quality checks, and named constraints through the same APIs used by the
 examples. It writes one CSV row per configuration.
 
 ## Run the trials
 
 ```sh
-uv run --locked python docs/examples/mesh_benchmark.py
-uv run --locked python docs/examples/mesh_benchmark.py --scale dense --threads 8 --trials 3 > mesh-benchmark.csv
+uv run --locked python docs/benchmarks/mesh_benchmark.py
+uv run --locked python docs/benchmarks/mesh_benchmark.py --scale dense --threads 8 --trials 3 > mesh-benchmark.csv
 ```
 
 The default reference run uses one thread and three trials. Use `--case plate`,
@@ -101,11 +101,11 @@ hexahedra, quality measurement took about three quarters of the total time.
 ## Headless script
 
 ```{.python title="mesh_benchmark.py"}
---8<-- "docs/examples/mesh_benchmark.py"
+--8<-- "docs/benchmarks/mesh_benchmark.py"
 ```
 
 ## COMPAS Desktop script
 
 ```{.python title="mesh_benchmark.py"}
---8<-- "docs/examples/viewer/mesh_benchmark.py"
+--8<-- "docs/benchmarks/viewer/mesh_benchmark.py"
 ```

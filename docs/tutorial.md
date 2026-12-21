@@ -44,7 +44,7 @@ including interior edges and faces. `result.cells()` keeps the full volume
 element connectivity in block and row order. For mesh editing and adjacency
 queries, use `result.to_mesh()` for a COMPAS surface mesh or
 `result.to_volmesh()` for a COMPAS volume mesh. See
-[How mesh results are structured](api/result-structure.md) for the returned
+[How mesh results are structured](result-structure.md) for the returned
 keys and examples of face ownership.
 
 ## Mesh a plate with load and support domains

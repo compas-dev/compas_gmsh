@@ -54,5 +54,5 @@ both BRep import scripts also require `compas_occ` with its Open CASCADE binding
 The headless commands on the example pages use the
 [project environment](../installation.md#development) from the repository root.
 
-See [How mesh results are structured](../api/result-structure.md) for Desktop
+See [How mesh results are structured](../result-structure.md) for Desktop
 diagrams of the node table, blocks, named sets, and face ownership.

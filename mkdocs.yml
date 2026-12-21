@@ -80,6 +80,9 @@ markdown_extensions:
 
 plugins:
   - search
+  - redirects:
+      redirect_maps:
+        api/result-structure.md: result-structure.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -132,7 +135,7 @@ nav:
   - Introduction: index.md
   - Installation: installation.md
   - Tutorial: tutorial.md
-  - Result structure: api/result-structure.md
+  - Result structure: result-structure.md
   - Mesh benchmarks: benchmarks.md
   - Examples:
       - Overview: examples/index.md

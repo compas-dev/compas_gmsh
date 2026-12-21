@@ -164,8 +164,8 @@ docstring-code-format = true
 docstring-code-line-length = "dynamic"
 
 [tool.pyright]
-include = ["src/compas_gmsh", "tests", "docs/examples", ".github/ci/installed_typing_consumer.py"]
+include = ["src/compas_gmsh", "tests", "docs/examples", "docs/benchmarks", ".github/ci/installed_typing_consumer.py"]
 # Check these scripts explicitly from an environment with COMPAS Desktop.
-exclude = ["docs/examples/viewer"]
+exclude = ["docs/examples/viewer", "docs/benchmarks/viewer"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"

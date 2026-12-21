@@ -1,25 +1,25 @@
 # How mesh results are structured
 
-The meshing functions and session methods return a [`MeshResult`](result.md#compas_gmsh.MeshResult).
+The meshing functions and session methods return a [`MeshResult`](api/result.md#compas_gmsh.MeshResult).
 It contains the node table, native element connectivity, named sets, and
 quality measurements. The result remains available after the session closes.
 
 ## Nodes, element blocks, and named sets
 
-[![A four-node plate shown as a numbered node table, two triangle rows in one block, and three colored named sets on the exported Mesh](../assets/images/viewer/result-surface.png)](../assets/images/viewer/result-surface.png)
+[![A four-node plate shown as a numbered node table, two triangle rows in one block, and three colored named sets on the exported Mesh](assets/images/viewer/result-surface.png)](assets/images/viewer/result-surface.png)
 
 Each node has a zero-based index and an original Gmsh tag. For index `i`,
 `result.vertices()[i]` contains its XYZ coordinates and `result.node_tags[i]`
 contains its tag. Every connectivity entry uses the index into that same
 coordinate table.
 
-An [`ElementBlock`](result.md#compas_gmsh.ElementBlock) groups elements of
+An [`ElementBlock`](api/result.md#compas_gmsh.ElementBlock) groups elements of
 one Gmsh type and order. The illustrated plate has a block of two triangles
 in addition to its line and point blocks. Triangle row `0` references nodes
 `[1, 2, 3]`. Its full element reference is `(1, 0)`, the index in
 `result.element_blocks` and the row within that block.
 
-The `pressure` [`MeshSet`](result.md#compas_gmsh.MeshSet) refers to that
+The `pressure` [`MeshSet`](api/result.md#compas_gmsh.MeshSet) refers to that
 triangle through `group.elements[1]`. Its `nodes` array refers to
 `[1, 2, 3]` in the shared coordinate table. A set can span multiple blocks.
 Use the set name to find the corresponding entities after remeshing, since
@@ -44,7 +44,7 @@ in its `sets` list.
 
 ## Shared faces and their owners
 
-[![Two hexahedra sharing one amber interface face, then separated to show the two opposite outward normals and the node order for each owning cell](../assets/images/viewer/result-volume.png)](../assets/images/viewer/result-volume.png)
+[![Two hexahedra sharing one amber interface face, then separated to show the two opposite outward normals and the node order for each owning cell](assets/images/viewer/result-volume.png)](assets/images/viewer/result-volume.png)
 
 The joined cells share one face. In the exported `VolMesh`, the face query
 yields one face key. The associated halfface gives the first cell, and its
@@ -59,7 +59,7 @@ for face in volume.faces_where(sets="interface"):
 ```
 
 `result.face_owners("interface")` returns two
-[`FacetSide`](result.md#compas_gmsh.FacetSide) records for this interface
+[`FacetSide`](api/result.md#compas_gmsh.FacetSide) records for this interface
 element. The separated view shows how `side.nodes` winds in opposite
 directions for the two cells, so each arrow points out of its own cell.
 `side.facet` and `side.cell` are both `(block_index, row_index)` references
@@ -98,5 +98,5 @@ python result_structure.py --view volume
 ```
 
 ```{.python title="result_structure.py"}
---8<-- "docs/examples/viewer/result_structure.py"
+--8<-- "docs/result-structure/viewer/result_structure.py"
 ```
