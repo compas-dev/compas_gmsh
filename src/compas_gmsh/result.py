@@ -4,8 +4,10 @@
 
 from collections.abc import Iterator
 from collections.abc import Mapping
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from typing import TypeAlias
+from typing import cast
 
 import numpy as np
 import numpy.typing as npt
@@ -24,6 +26,12 @@ Indices: TypeAlias = npt.NDArray[np.intp]
 Tags: TypeAlias = npt.NDArray[np.uint64]
 
 __all__ = ["ElementBlock", "FacetSide", "MeshResult", "MeshSet"]
+
+
+def _add_set(attributes: MutableMapping[str, object], name: str) -> None:
+    names = cast(list[str], attributes.setdefault("sets", []))
+    if name not in names:
+        names.append(name)
 
 
 @dataclass(frozen=True, eq=False)
@@ -459,7 +467,8 @@ class MeshResult:
             An independent mesh with the two-dimensional element connectivity.
             Face keys follow the concatenated rows of the surface blocks in
             result order. Vertex keys index the result's nodes. Unused
-            vertices are omitted.
+            vertices are omitted. Named sets are stored as lists of names in
+            the `sets` attribute on the corresponding vertices, edges, and faces.
 
         Raises
         ------
@@ -489,6 +498,7 @@ class MeshResult:
 
         mesh = Mesh.from_vertices_and_faces(self.nodes, faces)
         mesh.remove_unused_vertices()
+        self._copy_sets(mesh)
         return mesh
 
     def to_volmesh(self) -> VolMesh:
@@ -500,6 +510,9 @@ class MeshResult:
             A volume mesh of tetrahedra, hexahedra, prisms, or pyramids.
             Cell keys follow the concatenated rows of the volume blocks in
             result order. Vertex keys index the original result's nodes.
+            Named sets are stored as lists of names in the `sets` attribute
+            on the corresponding vertices, edges, faces, and cells. Both
+            halffaces of an interior face share its set membership.
 
         Raises
         ------
@@ -527,4 +540,51 @@ class MeshResult:
                 raise ValueError("A COMPAS VolMesh requires linear tetrahedra, hexahedra, prisms, or pyramids.")
             faces = CELL_FACES[block.element_type]
             cells.extend([[int(row[i]) for i in face] for face in faces] for row in block.connectivity)
-        return VolMesh.from_vertices_and_cells(self.nodes.tolist(), cells)
+        mesh = VolMesh.from_vertices_and_cells(self.nodes.tolist(), cells)
+        self._copy_sets(mesh)
+        return mesh
+
+    def _copy_sets(self, mesh: Mesh | VolMesh) -> None:
+        if not self.sets:
+            return
+
+        # Faces of a Mesh and cells of a VolMesh follow the order of the top-dimensional blocks.
+        offsets: dict[int, int] = {}
+        offset = 0
+        for index, block in enumerate(self.element_blocks):
+            if block.dimension == self.dimension:
+                offsets[index] = offset
+                offset += len(block.connectivity)
+        element_attributes = mesh.face_attributes if isinstance(mesh, Mesh) else mesh.cell_attributes
+        volume_faces: dict[tuple[int, ...], int | None] = {}
+
+        for name, group in self.sets.items():
+            for node in group.nodes:
+                vertex = int(node)
+                if mesh.has_vertex(vertex):
+                    _add_set(mesh.vertex_attributes(vertex), name)
+
+            for block_index, rows in group.elements.items():
+                block = self.element_blocks[block_index]
+                if block_index in offsets:
+                    for row in rows:
+                        _add_set(element_attributes(offsets[block_index] + int(row)), name)
+                elif block.dimension == 1 and block.order == 1 and block.connectivity.shape[1] == 2:
+                    for u, v in block.connectivity[rows].tolist():
+                        if mesh.has_vertex(u) and v in mesh.vertex_neighbors(u):
+                            _add_set(mesh.edge_attributes((u, v)), name)
+                elif isinstance(mesh, VolMesh) and block.dimension == 2 and block.order == 1:
+                    for row in block.connectivity[rows].tolist():
+                        corners = tuple(sorted(row))
+                        if corners not in volume_faces:
+                            volume_faces[corners] = _find_volume_face(mesh, corners)
+                        face = volume_faces[corners]
+                        if face is not None:
+                            _add_set(mesh.face_attributes(face), name)
+
+
+def _find_volume_face(mesh: VolMesh, corners: tuple[int, ...]) -> int | None:
+    vertex = corners[0]
+    if not mesh.has_vertex(vertex):
+        return None
+    return next((face for face in mesh.vertex_halffaces(vertex) if tuple(sorted(mesh.halfface_vertices(face))) == corners), None)

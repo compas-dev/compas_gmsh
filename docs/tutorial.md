@@ -61,7 +61,7 @@ from compas_gmsh import mesh_surface
 plate = Polygon.from_rectangle([0, 0, 0], 8, 6)
 opening = Polygon.from_rectangle([1, 1, 0], 1, 1)
 footprint = Polygon.from_rectangle([4, 2, 0], 2, 2)
-mesh = mesh_surface(
+plate_result = mesh_surface(
     plate,
     size=0.4,
     holes=[opening],
@@ -72,9 +72,9 @@ mesh = mesh_surface(
     },
 )
 
-(load_node,) = mesh.sets["point_load"].nodes
-for block_index, rows in mesh.sets["pressure"].elements.items():
-    pressure_faces = mesh.element_blocks[block_index].connectivity[rows]
+(load_node,) = plate_result.sets["point_load"].nodes
+for block_index, rows in plate_result.sets["pressure"].elements.items():
+    pressure_faces = plate_result.element_blocks[block_index].connectivity[rows]
 ```
 
 The plate outline determines the surface orientation. Constraints may touch or
@@ -161,6 +161,32 @@ runs the full workflow. For adjacent solids, imprint the volumes together
 before meshing and tag their shared CAD surface as a physical group. Its
 facets share the same nodes and have two sides, each oriented outward from
 its own cell. This lets the FE adapter select the required side by cell.
+
+## Find named sets on a COMPAS mesh
+
+`to_mesh()` and `to_volmesh()` copy named set membership to a `sets` list
+attribute on the corresponding vertices, edges, faces, and volume cells.
+Use the COMPAS attribute filters to select these entities by set name.
+An entity can belong to several sets. Read the full list for a face with
+`face_attribute(face, "sets")`. Membership is copied wherever the named
+entities exist in the exported topology.
+
+```python
+# On the plate with load and support domains
+plate_mesh = plate_result.to_mesh()
+support_edges = list(plate_mesh.edges_where(sets="line_support"))
+pressure_faces = list(plate_mesh.faces_where(sets="pressure"))
+
+# On the solid with a bearing patch
+volume = result.to_volmesh()
+bearing_faces = list(volume.faces_where(sets="bearing"))
+bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
+```
+
+An interior face appears once in `faces_where()` and shares its attributes
+across both halffaces. Use `halfface_opposite_cell(face)` to find the cell on
+the other side. The original `MeshResult` provides the element-block
+connectivity and the outward node order for each owning cell.
 
 ## Choose an element family
 

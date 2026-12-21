@@ -51,15 +51,13 @@ scene.add(cylinder, parent=source, name="Unmeshed solid", color="83BDB8", show_e
 scene.add(footprint, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundary_width=2.5)
 
 volume = result.to_volmesh()
-sides = result.face_owners("bearing")
-bearing_faces = {frozenset(side.nodes) for side in sides}
+bearing_faces = list(volume.faces_where(sets="bearing"))
 
 boundary = volume.halffaces_on_boundaries()
 boundary_edges = [edge for face in boundary for edge in volume.halfface_halfedges(face)]
 face_colors = ColorDict(default="CBD5E1")
-for face in boundary:
-    if frozenset(volume.halfface_vertices(face)) in bearing_faces:
-        face_colors[face] = "F3AC59"
+for face in bearing_faces:
+    face_colors[face] = "F3AC59"
 
 scene.add(
     volume,
@@ -73,8 +71,8 @@ scene.add(
     edge_width=1,
 )
 
-# The volume block rows become the VolMesh cell keys.
-owners = sorted({side.cell[1] for side in sides})
+bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
+owners = sorted(cell for cell in bearing_cells if cell is not None)
 owner_edges = [edge for cell in owners for edge in volume.cell_edges(cell)]
 scene.add(
     volume,

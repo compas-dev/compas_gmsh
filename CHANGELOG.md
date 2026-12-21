@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * Accept COMPAS geometry, `Mesh`, and `VolMesh` in meshing sessions, including COMPAS objects as named imprint constraints.
 * Add mesh topology, dimension-filtered block, and block node accessors to `MeshResult`.
+* Copy named set membership to the `sets` attributes of exported COMPAS meshes and volume meshes.
 
 ### Changed
 

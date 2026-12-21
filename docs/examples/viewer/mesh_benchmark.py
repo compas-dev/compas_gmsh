@@ -111,25 +111,19 @@ def _mesh_case(case: Case, variant: Variant) -> MeshResult:
 
 def add_constrained_plate(scene: Scene, result: MeshResult, name: str) -> None:
     """Show the surface and its pressure, line support, and point load sets."""
-    pressure = result.sets["pressure"].elements
+    mesh = result.to_mesh()
     face_colors = ColorDict(default="CBD5E1")
-    offset = 0
-    for index, block in enumerate(result.element_blocks):
-        if block.dimension == 2:
-            for face in pressure.get(index, ()):
-                face_colors[offset + int(face)] = "F3AC59"
-            offset += len(block.tags)
+    for face in mesh.faces_where(sets="pressure"):
+        face_colors[face] = "F3AC59"
 
     edge_colors = ColorDict(default="627082")
-    for block, rows in result.sets["line_support"].elements.items():
-        for first, second in result.element_blocks[block].connectivity[rows]:
-            u, v = int(first), int(second)
-            edge_colors[u, v] = "165CC7"
-            edge_colors[v, u] = "165CC7"
+    for u, v in mesh.edges_where(sets="line_support"):
+        edge_colors[u, v] = "165CC7"
+        edge_colors[v, u] = "165CC7"
 
-    (load_node,) = result.sets["point_load"].nodes
-    x, y, z = result.nodes[load_node]
-    scene.add(result.to_mesh(), name=name, face_color=face_colors, edge_color=edge_colors, edge_width=0.8, show_edges=True, show_vertices=False)
+    (load_node,) = mesh.vertices_where(sets="point_load")
+    x, y, z = mesh.vertex_coordinates(load_node)
+    scene.add(mesh, name=name, face_color=face_colors, edge_color=edge_colors, edge_width=0.8, show_edges=True, show_vertices=False)
     scene.add(Point(x, y, z), name="Point load", color="C82F51", point_size=12)
 
 
@@ -142,15 +136,13 @@ def add_bearing_volume(scene: Scene, result: MeshResult) -> None:
     scene.add(BEARING, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundary_width=2.5)
 
     volume = result.to_volmesh()
-    sides = result.face_owners("bearing")
-    bearing_faces = {frozenset(side.nodes) for side in sides}
+    bearing_faces = list(volume.faces_where(sets="bearing"))
 
     boundary = volume.halffaces_on_boundaries()
     boundary_edges = [edge for face in boundary for edge in volume.halfface_halfedges(face)]
     face_colors = ColorDict(default="CBD5E1")
-    for face in boundary:
-        if frozenset(volume.halfface_vertices(face)) in bearing_faces:
-            face_colors[face] = "F3AC59"
+    for face in bearing_faces:
+        face_colors[face] = "F3AC59"
 
     scene.add(
         volume,
@@ -164,8 +156,8 @@ def add_bearing_volume(scene: Scene, result: MeshResult) -> None:
         edge_width=1,
     )
 
-    # The volume block rows become the VolMesh cell keys.
-    owners = sorted({side.cell[1] for side in sides})
+    bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
+    owners = sorted(cell for cell in bearing_cells if cell is not None)
     owner_edges = [edge for cell in owners for edge in volume.cell_edges(cell)]
     scene.add(
         volume,

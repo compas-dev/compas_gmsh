@@ -71,25 +71,19 @@ scene.add(pressure_brep, parent=source, name="Pressure patch", show_fill=False, 
 scene.add(line_support, parent=source, name="Support arc", color="165CC7", stroke_width=2.5)
 scene.add(point_load, parent=source, name="Point load", color="C82F51", point_size=12)
 
-pressure = result.sets["pressure"].elements
+mesh = result.to_mesh()
 face_colors = ColorDict(default="CBD5E1")
-face_offset = 0
-for index, block in enumerate(result.element_blocks):
-    if block.dimension == 2:
-        for face in pressure.get(index, ()):
-            face_colors[face_offset + int(face)] = "F3AC59"
-        face_offset += len(block.tags)
+for face in mesh.faces_where(sets="pressure"):
+    face_colors[face] = "F3AC59"
 
 edge_colors = ColorDict(default="627082")
-for block, rows in result.sets["line_support"].elements.items():
-    for first, second in result.element_blocks[block].connectivity[rows]:
-        u, v = int(first), int(second)
-        edge_colors[u, v] = "165CC7"
-        edge_colors[v, u] = "165CC7"
+for u, v in mesh.edges_where(sets="line_support"):
+    edge_colors[u, v] = "165CC7"
+    edge_colors[v, u] = "165CC7"
 
-(load_node,) = result.sets["point_load"].nodes
-x, y, z = result.nodes[load_node]
-scene.add(result.to_mesh(), name="Cylindrical shell mesh", face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
+(load_node,) = mesh.vertices_where(sets="point_load")
+x, y, z = mesh.vertex_coordinates(load_node)
+scene.add(mesh, name="Cylindrical shell mesh", face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
 scene.add(Point(x, y, z), name="Point load", color="C82F51", point_size=12)
 
 viewer = Viewer(SceneDocument(scene), config=ViewerConfig(viewport=ViewportConfig(show_grid=False)))

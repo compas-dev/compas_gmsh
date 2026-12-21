@@ -103,28 +103,23 @@ def mesh_layers(box: Box, family: Literal["hex", "prism", "mixed"]) -> MeshResul
 
 def add_constrained_plate(scene: Scene, result: MeshResult, name: str, *, parent: Group, triangle_color: str | None = None) -> None:
     """Show the surface and its pressure, line support, and point load sets."""
-    pressure = result.sets["pressure"].elements
+    mesh = result.to_mesh()
     face_colors = ColorDict(default="CBD5E1")
-    offset = 0
-    for index, block in enumerate(result.element_blocks):
-        if block.dimension == 2:
-            if triangle_color is not None and block.connectivity.shape[1] == 3:
-                for face in range(len(block.tags)):
-                    face_colors[offset + face] = triangle_color
-            for face in pressure.get(index, ()):
-                face_colors[offset + int(face)] = "F3AC59"
-            offset += len(block.tags)
+    if triangle_color is not None:
+        for face in mesh.faces():
+            if len(mesh.face_vertices(face)) == 3:
+                face_colors[face] = triangle_color
+    for face in mesh.faces_where(sets="pressure"):
+        face_colors[face] = "F3AC59"
 
     edge_colors = ColorDict(default="627082")
-    for block, rows in result.sets["line_support"].elements.items():
-        for first, second in result.element_blocks[block].connectivity[rows]:
-            u, v = int(first), int(second)
-            edge_colors[u, v] = "165CC7"
-            edge_colors[v, u] = "165CC7"
+    for u, v in mesh.edges_where(sets="line_support"):
+        edge_colors[u, v] = "165CC7"
+        edge_colors[v, u] = "165CC7"
 
-    (load_node,) = result.sets["point_load"].nodes
-    x, y, z = result.nodes[load_node]
-    scene.add(result.to_mesh(), parent=parent, name=name, face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
+    (load_node,) = mesh.vertices_where(sets="point_load")
+    x, y, z = mesh.vertex_coordinates(load_node)
+    scene.add(mesh, parent=parent, name=name, face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
     scene.add(Point(x, y, z), parent=parent, name="Point load", color="C82F51", point_size=12)
 
 

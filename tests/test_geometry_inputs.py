@@ -28,6 +28,14 @@ def test_imprint_compas_panel_and_named_constraints() -> None:
     assert np.ptp(support_points[:, 1]) == pytest.approx(0.5)
     assert len(result.sets["plate"].nodes) == len(result.nodes)
 
+    mesh = result.to_mesh()
+    assert set(mesh.faces_where(sets="plate")) == set(mesh.faces())
+    assert list(mesh.vertices_where(sets="load")) == [load]
+    assert set(mesh.vertices_where(sets="support")) == set(result.sets["support"].nodes)
+    assert set(mesh.vertex_attribute(int(load), "sets")) == {"plate", "load", "support"}
+    support_edges = {frozenset(edge) for edge in mesh.edges_where(sets="support")}
+    assert support_edges == {frozenset(edge) for index, rows in result.sets["support"].elements.items() for edge in result.element_blocks[index].connectivity[rows]}
+
 
 def test_invalid_imprint_leaves_existing_geometry_intact() -> None:
     panel = Polygon.from_rectangle([0, 0, 0], 2, 1)
