@@ -145,6 +145,7 @@ nav:
       - Mesh benchmarks: benchmarks.md
   - API:
       - Meshing: api/meshing.md
+      - Result structure: api/result-structure.md
       - Mesh result: api/result.md
   - Other:
       - License: license.md

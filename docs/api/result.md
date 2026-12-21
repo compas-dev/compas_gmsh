@@ -1,5 +1,8 @@
 # Mesh result
 
+See [How mesh results are structured](result-structure.md) for Desktop
+illustrations of node indices, element blocks, named sets, and face ownership.
+
 ::: compas_gmsh.MeshResult
 
 ::: compas_gmsh.ElementBlock
