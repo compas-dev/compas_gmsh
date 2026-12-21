@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from contextlib import ExitStack
+from importlib import import_module
 from pathlib import Path
 from threading import Lock
 from types import MappingProxyType
@@ -62,6 +63,42 @@ Use `"mixed"` to allow these families and pyramids in the same mesh.
 _DimTag: TypeAlias = tuple[int, int]
 _Elements: TypeAlias = tuple[Iterable[int], list[Tags], list[Tags]]
 _RUNTIME_LOCK = Lock()
+
+
+def _write_occ_brep(brep: Brep, filepath: Path) -> bool:
+    """Write native OCC geometry when its backend has a BREP writer."""
+    export_brep = getattr(brep, "to_brep", None)
+    if callable(export_brep):
+        try:
+            export_brep(filepath)
+        except NotImplementedError:
+            pass
+        else:
+            return True
+
+    # COMPAS Brep wrappers expose the shape, while the backend provides the writer.
+    shape = getattr(brep, "native_brep", None)
+    modules = {base.__module__ for base in type(shape).__mro__}
+    if "OCC.Core.TopoDS" in modules:
+        backend = "compas_occ"
+    elif "compas_occt._occt" in modules:
+        backend = "compas_occt"
+    else:
+        return False
+
+    files_module = f"{backend}.files"
+    try:
+        files = import_module(files_module)
+    except ModuleNotFoundError as error:
+        if error.name not in (backend, files_module):
+            raise
+        return False
+
+    write_brep = getattr(files, "write_brep", None)
+    if not callable(write_brep):
+        return False
+    write_brep(filepath, [shape])
+    return True
 
 
 class MeshingSession:
@@ -250,12 +287,12 @@ class MeshingSession:
         return cast(list[_DimTag], self.model.occ.import_shapes(os.fspath(filepath), highestDimOnly=False, format="step"))
 
     def import_brep(self, brep: Brep) -> list[tuple[int, int]]:
-        """Import a COMPAS BRep through its STEP exporter.
+        """Import a COMPAS BRep into the session's OCC model.
 
         Parameters
         ----------
         brep
-            Boundary representation with an available STEP export backend.
+            Boundary representation with an Open CASCADE BREP or STEP exporter.
 
         Returns
         -------
@@ -266,12 +303,15 @@ class MeshingSession:
         Raises
         ------
         RuntimeError
-            If called outside an active session.
+            If called outside an active session or the BREP reader returns
+            no CAD entities.
 
         Notes
         -----
-        The temporary STEP file is also removed if export or import fails.
-        The BRep backend must support STEP export.
+        Use a temporary `.brep` file when an Open CASCADE BREP writer is
+        available for the geometry. Use STEP otherwise. Files are removed even if
+        export or import fails. The import includes lower-dimensional CAD
+        entities. Synchronize OCC before using the native model API.
 
         Examples
         --------
@@ -290,6 +330,13 @@ class MeshingSession:
         """
         self._require_active()
         with tempfile.TemporaryDirectory(prefix="compas-gmsh-") as directory:
+            filepath = Path(directory) / "geometry.brep"
+            if _write_occ_brep(brep, filepath):
+                entities = cast(list[_DimTag], self.model.occ.import_shapes(os.fspath(filepath), highestDimOnly=False, format="brep"))
+                if not entities:
+                    raise RuntimeError("Gmsh imported no entities from the BREP file.")
+                return entities
+
             filepath = Path(directory) / "geometry.step"
             brep.to_step(filepath)
             return self.import_step(filepath)
@@ -551,8 +598,8 @@ def mesh_surface(
     Parameters
     ----------
     geometry
-        A simple planar COMPAS polygon, a surface BRep with a STEP exporter,
-        or a path to a STEP file containing surfaces.
+        A simple planar COMPAS polygon, a surface BRep with a BREP or STEP
+        exporter, or a path to a STEP file containing surfaces.
     size
         Optional upper bound on Gmsh's target size in geometry units.
     sizing
@@ -646,8 +693,8 @@ def mesh_volume(
     Parameters
     ----------
     geometry
-        A solid COMPAS BRep with a STEP exporter or a path to a STEP file
-        containing solids.
+        A solid COMPAS BRep with a BREP or STEP exporter, or a path to a STEP
+        file containing solids.
     size
         Optional upper bound on Gmsh's target size in geometry units.
     sizing

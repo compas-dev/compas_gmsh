@@ -10,7 +10,7 @@ The package supports:
 - planar and solid mesh generation;
 - shared node coordinates, typed element connectivity, and named mesh sets;
 - conversion of first-order surface meshes to COMPAS `Mesh`;
-- STEP import, including temporary STEP exchange from a COMPAS BRep; and
+- STEP file import and COMPAS BRep import; and
 - direct access to the underlying Gmsh model, mesh, and OCC APIs for advanced meshing workflows.
 
 All automated runtime checks are headless. The wrapper does not open the Gmsh
