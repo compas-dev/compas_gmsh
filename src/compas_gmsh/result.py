@@ -29,6 +29,20 @@ __all__ = ["ElementBlock", "FacetSide", "MeshResult", "MeshSet"]
 
 
 def _add_set(attributes: MutableMapping[str, object], name: str) -> None:
+    """Record a set name on an exported entity, preserving insertion order.
+
+    The attribute mapping must be writable and its existing `sets` value,
+    if present, must be a list of names. Repeated names are stored once.
+
+    Examples
+    --------
+    >>> attributes = {}
+    >>> _add_set(attributes, "bearing")
+    >>> _add_set(attributes, "bearing")
+    >>> attributes["sets"]
+    ['bearing']
+
+    """
     names = cast(list[str], attributes.setdefault("sets", []))
     if name not in names:
         names.append(name)
@@ -214,6 +228,15 @@ class MeshResult:
         tuple[ElementBlock, ...]
             Matching blocks, with full connectivity in native Gmsh order.
 
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1), family="triangle")
+        >>> (surface,) = result.blocks(2)
+        >>> surface.dimension, surface.connectivity.shape[1]
+        (2, 3)
+
         """
         if dimension is None:
             return self.element_blocks
@@ -239,6 +262,15 @@ class MeshResult:
             If the block index is out of range.
         ValueError
             If the block belongs to another result.
+
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1))
+        >>> (surface,) = result.blocks(2)
+        >>> result.block_node_indices(surface).tolist() == sorted(set(surface.connectivity.ravel()))
+        True
 
         """
         if isinstance(block, ElementBlock):
@@ -287,6 +319,15 @@ class MeshResult:
         numpy.ndarray
             Coordinates of shape `(n, 3)`, including higher-order nodes.
 
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1))
+        >>> (surface,) = result.blocks(2)
+        >>> result.vertices()[surface.connectivity[0]].shape
+        (3, 3)
+
         """
         return self.nodes
 
@@ -300,6 +341,15 @@ class MeshResult:
             undirected edge is represented by its two corner indices in
             ascending order. Use `blocks(1)` for explicit line elements with
             their original connectivity.
+
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1))
+        >>> edge = result.edges()[0]
+        >>> result.vertices()[edge].shape
+        (2, 3)
 
         """
         edges = {tuple(sorted((int(row[0]), int(row[1])))) for block in self.blocks(1) for row in block.connectivity}
@@ -320,6 +370,15 @@ class MeshResult:
             appear once. Use `face_owners()` for winding relative to owners
             and `blocks(2)` for full surface element connectivity.
 
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1), family="triangle")
+        >>> face = result.faces()[0]
+        >>> result.vertices()[list(face)].shape
+        (3, 3)
+
         """
         faces: dict[tuple[int, ...], tuple[int, ...]] = {}
         for face in self._face_corners():
@@ -336,10 +395,34 @@ class MeshResult:
             have different lengths and include higher-order nodes. Surface
             results return an empty tuple.
 
+        Examples
+        --------
+        >>> from compas.geometry import Box
+        >>> from compas_gmsh import mesh_volume
+        >>> result = mesh_volume(Box(1), size=0.5, family="tet")
+        >>> cell = result.cells()[0]
+        >>> result.vertices()[list(cell)].shape
+        (4, 3)
+
         """
         return tuple(tuple(row) for block in self.blocks(3) for row in block.connectivity.tolist())
 
     def _face_corners(self) -> Iterator[tuple[int, ...]]:
+        """Yield the corner loop of each explicit surface and cell face.
+
+        Emit explicit surface elements first. Cell loops follow the local face
+        order for the native cell family. Shared faces can occur multiple times.
+        Higher-order nodes are omitted.
+
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1), family="triangle")
+        >>> len(next(result._face_corners()))
+        3
+
+        """
         for block in self.blocks(2):
             count = block.corner_count
             if count is None and block.order > 1:
@@ -455,7 +538,21 @@ class MeshResult:
         return tuple(side for owners in sides.values() for side in owners)
 
     def facet_sides(self, name: str) -> tuple[FacetSide, ...]:
-        """Return `face_owners(name)` using the original method name."""
+        """Return `face_owners(name)` using the original method name.
+
+        Pass a named face set. The returned records contain the outward node
+        order for each owning cell.
+
+        Examples
+        --------
+        >>> from compas.geometry import Box, Polygon
+        >>> from compas_gmsh import mesh_volume
+        >>> footprint = Polygon.from_rectangle([-0.25, -0.25, 0.5], 0.5, 0.5)
+        >>> result = mesh_volume(Box(1), size=0.35, constraints={"bearing": footprint})
+        >>> result.facet_sides("bearing")[0].cell == result.face_owners("bearing")[0].cell
+        True
+
+        """
         return self.face_owners(name)
 
     def to_mesh(self) -> Mesh:
@@ -478,13 +575,17 @@ class MeshResult:
 
         Examples
         --------
+        Query a named support using the exported edge attributes.
+
+        >>> from compas.geometry import Line
         >>> from compas.geometry import Polygon
         >>> from compas_gmsh import mesh_surface
         >>> outline = Polygon.from_rectangle([0, 0, 0], 1, 1)
-        >>> result = mesh_surface(outline, size=0.4, family="quad", method="subdivide")
+        >>> support = Line([0, 0, 0], [1, 0, 0])
+        >>> result = mesh_surface(outline, size=0.4, constraints={"support": support}, family="quad", method="subdivide")
         >>> mesh = result.to_mesh()
-        >>> {len(mesh.face_vertices(face)) for face in mesh.faces()}
-        {4}
+        >>> bool(list(mesh.edges_where(sets="support")))
+        True
 
         """
         if self.dimension != 2:
@@ -545,6 +646,25 @@ class MeshResult:
         return mesh
 
     def _copy_sets(self, mesh: Mesh | VolMesh) -> None:
+        """Copy named memberships onto a COMPAS export of this result.
+
+        The exported vertices must use the result's node indices. Mesh face
+        keys and VolMesh cell keys must follow the order of the top-dimensional
+        blocks. Edge and volume face memberships are matched by connectivity.
+
+        Examples
+        --------
+        >>> from compas.geometry import Point, Polygon
+        >>> from compas_gmsh import mesh_surface
+        >>> outline = Polygon.from_rectangle([0, 0, 0], 1, 1)
+        >>> result = mesh_surface(outline, constraints={"load": Point(0.5, 0.5, 0)})
+        >>> faces = [row for block in result.blocks(2) for row in block.connectivity.tolist()]
+        >>> mesh = Mesh.from_vertices_and_faces(result.nodes, faces)
+        >>> result._copy_sets(mesh)
+        >>> len(list(mesh.vertices_where(sets="load")))
+        1
+
+        """
         if not self.sets:
             return
 
@@ -584,6 +704,22 @@ class MeshResult:
 
 
 def _find_volume_face(mesh: VolMesh, corners: tuple[int, ...]) -> int | None:
+    """Find a VolMesh halfface with the given sorted corner keys.
+
+    Return either halfface for an interior face, or `None` if no
+    face has exactly that set of vertices.
+
+    Examples
+    --------
+    >>> from compas.geometry import Box
+    >>> from compas_gmsh import mesh_volume
+    >>> volume = mesh_volume(Box(1), size=0.5, family="tet").to_volmesh()
+    >>> face = volume.halffaces_on_boundaries()[0]
+    >>> corners = tuple(sorted(volume.halfface_vertices(face)))
+    >>> _find_volume_face(volume, corners) == face
+    True
+
+    """
     vertex = corners[0]
     if not mesh.has_vertex(vertex):
         return None

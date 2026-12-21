@@ -134,7 +134,25 @@ class MeshQualityError(RuntimeError):
     """
 
     def __init__(self, result: "MeshResult", report: MeshQuality) -> None:
-        """Attach the detached result and summarize the failing elements."""
+        """Attach a detached mesh and summarize the failing element tags.
+
+        Pass the result and its quality report so the caller can inspect both
+        even after the native model has been finalized.
+
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import MeshingSession
+        >>> triangle = Polygon([[0, 0, 0], [2, 0, 0], [0, 0.5, 0]])
+        >>> with MeshingSession() as session:
+        ...     _ = session.add(triangle)
+        ...     result = session.mesh_surface(size=0.5)
+        ...     report = measure_quality(session.model.mesh, result.element_blocks, 2, 1.0)
+        >>> error = MeshQualityError(result, report)
+        >>> error.result is result, error.report.passed
+        (True, False)
+
+        """
         self.result = result
         self.report = report
         details: list[str] = []
@@ -148,7 +166,24 @@ class MeshQualityError(RuntimeError):
 
 
 def measure_quality(mesh: type[gmsh.model.mesh], blocks: Sequence["ElementBlock"], dimension: int, minimum_shape: float | None) -> MeshQuality:
-    """Evaluate Gmsh element metrics in the same order as the result blocks."""
+    """Evaluate Gmsh element quality in detached block order.
+
+    Read `minDetJac` and `minSICN` from the generated mesh for each nonempty
+    block of the selected dimension. Return a report containing native tags
+    for invalid elements and valid elements below the optional shape threshold.
+
+    Examples
+    --------
+    >>> from compas.geometry import Polygon
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     _ = session.add(Polygon.from_rectangle([0, 0, 0], 1, 1))
+    ...     result = session.mesh_surface(size=0.5)
+    ...     report = measure_quality(session.model.mesh, result.element_blocks, 2, 0.1)
+    >>> report.minimum_shape, report.passed
+    (0.1, True)
+
+    """
     quality: list[ElementQuality] = []
     for index, block in enumerate(blocks):
         if block.dimension != dimension or not len(block.tags):

@@ -21,6 +21,26 @@ VOLUME_FAMILIES = {"tet": frozenset({4}), "hex": frozenset({5}), "prism": frozen
 
 
 def polygon_area_vectors(points: "Coordinates") -> "Coordinates":
-    """Return signed area vectors for a batch of ordered polygon vertices."""
+    """Return the oriented area vector of each polygon in a batch.
+
+    Parameters
+    ----------
+    points : numpy.ndarray
+        Array of shape `(polygon_count, corner_count, 3)` with vertices
+        in winding order. All polygons in the batch have the same corner count.
+
+    Returns
+    -------
+    numpy.ndarray
+        One vector per polygon. Its magnitude is the area for a planar
+        polygon, and its direction follows the right-hand rule.
+
+    Examples
+    --------
+    >>> points = np.array([[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 1.0, 0.0]]])
+    >>> polygon_area_vectors(points).tolist()
+    [[0.0, 0.0, 1.0]]
+
+    """
     local = points - points[:, :1]
     return 0.5 * np.cross(local, np.roll(local, -1, axis=1)).sum(axis=1)

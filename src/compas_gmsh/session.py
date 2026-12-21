@@ -81,7 +81,22 @@ _RUNTIME_LOCK = Lock()
 
 
 def _write_occ_brep(brep: Brep, filepath: Path) -> bool:
-    """Write native OCC geometry when its backend has a BREP writer."""
+    """Write a COMPAS BRep to an Open CASCADE BREP file when supported.
+
+    Try the BRep's own writer first, then the writer for its wrapped OCC
+    shape. Return `True` after writing the file or `False` when no
+    BREP writer is available. The caller can then choose STEP export.
+
+    Examples
+    --------
+    Check whether the wrapper can export through the native BREP path.
+
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     saved = _write_occ_brep(Brep(), Path(directory) / "geometry.brep")
+    >>> saved
+    False
+
+    """
     export_brep = getattr(brep, "to_brep", None)
     if callable(export_brep):
         try:
@@ -146,13 +161,37 @@ class MeshingSession:
     """
 
     def __init__(self, name: str = "compas_gmsh", *, verbose: bool = False) -> None:
-        """Create a session to be activated by its context manager."""
+        """Store the model name and terminal verbosity for a new session.
+
+        Gmsh initializes when the session is entered as a context manager.
+
+        Examples
+        --------
+        >>> session = MeshingSession("plate")
+        >>> with session:
+        ...     name = session.model.get_current()
+        >>> name
+        'plate'
+
+        """
         self._name = name
         self._verbose = verbose
         self._active = False
 
     def __enter__(self) -> Self:
-        """Initialize Gmsh and create the model owned by this session."""
+        """Initialize Gmsh and create the model owned by this session.
+
+        Return the active session. Raise `RuntimeError` if another session
+        or a native Gmsh runtime is already active.
+
+        Examples
+        --------
+        >>> with MeshingSession("volume") as session:
+        ...     name = session.model.get_current()
+        >>> name
+        'volume'
+
+        """
         if not _RUNTIME_LOCK.acquire(blocking=False):
             raise RuntimeError("A Gmsh meshing session is already active.")
 
@@ -175,7 +214,19 @@ class MeshingSession:
         return self
 
     def __exit__(self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None) -> None:
-        """Finalize the Gmsh runtime on normal and exceptional exit."""
+        """Finalize Gmsh and release the runtime lock when the context exits.
+
+        Python supplies the exception information on exceptional exit.
+        Any exception from the context propagates to the caller.
+
+        Examples
+        --------
+        >>> with MeshingSession():
+        ...     active = bool(gmsh.is_initialized())
+        >>> active, bool(gmsh.is_initialized())
+        (True, False)
+
+        """
         self._require_active()
         try:
             gmsh.finalize()
@@ -511,6 +562,23 @@ class MeshingSession:
         added: dict[int, tuple[_DimTag, ...]] = {}
 
         def resolve(inputs: GeometryInput | Sequence[_ImprintInput]) -> list[_DimTag]:
+            """Resolve native tags and COMPAS geometry to OCC dimension-tag pairs.
+
+            Reuse entities for identical COMPAS objects through the enclosing
+            imprint call's object cache.
+
+            Examples
+            --------
+            The same polygon can serve as both the domain and a named constraint.
+
+            >>> panel = Polygon.from_rectangle([0, 0, 0], 1, 1)
+            >>> with MeshingSession() as session:
+            ...     _ = session.imprint(panel, {"panel": panel})
+            ...     result = session.mesh_surface(size=0.5)
+            >>> bool(result.sets["panel"].elements)
+            True
+
+            """
             entities: list[_DimTag] = []
             for item in inputs if isinstance(inputs, Sequence) else [inputs]:
                 if isinstance(item, tuple):
@@ -598,11 +666,41 @@ class MeshingSession:
         return self._mesh(3, size, sizing, minimum_quality, family, method)
 
     def _require_active(self) -> None:
+        """Raise `RuntimeError` when a native model operation has no active session.
+
+        Examples
+        --------
+        >>> session = MeshingSession()
+        >>> session._require_active()
+        Traceback (most recent call last):
+            ...
+        RuntimeError: Use the Gmsh model inside its meshing session.
+
+        """
         if not self._active:
             raise RuntimeError("Use the Gmsh model inside its meshing session.")
 
     @contextmanager
     def _adding_geometry(self) -> Generator[None]:
+        """Remove newly created OCC entities if geometry preparation raises.
+
+        Use this context for adding geometry to an active session. Record the
+        existing entities before entering. On error, remove added entities,
+        synchronize OCC, and propagate the error.
+
+        Examples
+        --------
+        >>> with MeshingSession() as session:
+        ...     try:
+        ...         with session._adding_geometry():
+        ...             _ = session._add(Point(1, 2, 3))
+        ...             raise ValueError("Invalid input")
+        ...     except ValueError:
+        ...         remaining = session.model.occ.get_entities()
+        >>> remaining
+        []
+
+        """
         occ = self.model.occ
         original = set(cast(list[_DimTag], occ.get_entities()))
         try:
@@ -615,6 +713,21 @@ class MeshingSession:
             raise
 
     def _add(self, geometry: GeometryInput) -> tuple[_DimTag, ...]:
+        """Add COMPAS geometry to OCC and return dimension-tag pairs.
+
+        Use the polygon or primitive converter where available. Convert other
+        COMPAS shapes and surfaces to BReps. For a BRep import, keep unique
+        entities of the highest imported dimension. Use `_adding_geometry()`
+        around calls that need cleanup on failure.
+
+        Examples
+        --------
+        >>> with MeshingSession() as session:
+        ...     ((dimension, tag),) = session._add(Point(0, 0, 0))
+        >>> dimension
+        0
+
+        """
         if isinstance(geometry, Polygon):
             return ((2, self.add_polygon(geometry)),)
         if isinstance(geometry, (Point, Line, Polyline, Arc, Circle, Box, Cylinder, Sphere, Mesh, VolMesh)):
@@ -628,6 +741,22 @@ class MeshingSession:
         return tuple(dict.fromkeys(entity for entity in entities if entity[0] == dimension))
 
     def _mesh(self, dimension: int, size: float | None, sizing: MeshSizing | None, minimum_quality: float | None, family: str | None, method: str | None = None) -> MeshResult:
+        """Generate the requested dimension and extract a detached mesh.
+
+        Synchronize OCC, validate the size and family options, and generate
+        the native mesh with temporary sizing and recombination settings.
+        Check quality and the requested element family before returning the
+        detached result.
+
+        Examples
+        --------
+        >>> with MeshingSession() as session:
+        ...     _ = session.add(Box(1))
+        ...     result = session._mesh(3, size=0.5, sizing=None, minimum_quality=None, family="tet")
+        >>> result.blocks(3)[0].connectivity.shape[1]
+        4
+
+        """
         model = self.model
         if minimum_quality is not None and not 0.0 <= minimum_quality <= 1.0:
             raise ValueError("Minimum quality must be between zero and one.")
@@ -853,6 +982,24 @@ def mesh_volume(
 
 
 def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: float | None) -> MeshResult:
+    """Detach a generated Gmsh mesh as a COMPAS result.
+
+    Sort nodes and block rows by native tag, convert connectivity to
+    zero-based node indices, and extract named sets and quality checks.
+    Raise `RuntimeError` if the requested dimension has no elements
+    and `MeshQualityError` if the generated mesh fails its checks.
+
+    Examples
+    --------
+    >>> with MeshingSession() as session:
+    ...     _ = session.add(Box(1))
+    ...     _ = session.model.occ.synchronize()
+    ...     _ = session.model.mesh.generate(3)
+    ...     result = _extract_mesh(session.model, 3, minimum_quality=None)
+    >>> result.dimension, result.nodes.shape[1]
+    (3, 3)
+
+    """
     tags, coordinates, _ = cast(tuple[Tags, Coordinates, Coordinates], model.mesh.get_nodes(returnParametricCoord=False))
     order = np.argsort(tags)
     node_tags = tags[order]
@@ -886,6 +1033,24 @@ def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: floa
 
 
 def _extract_sets(model: type[gmsh.model], blocks: list[ElementBlock], block_indices: dict[int, int]) -> dict[str, MeshSet]:
+    """Translate named physical groups to node indices and element block rows.
+
+    Use a generated model, blocks sorted by native element tag, and a
+    mapping from native element type to block index. Ignore unnamed
+    physical groups. Duplicate names raise `ValueError`.
+
+    Examples
+    --------
+    >>> with MeshingSession() as session:
+    ...     plate = Polygon.from_rectangle([0, 0, 0], 1, 1)
+    ...     _ = session.imprint(plate, {"load": Point(0.5, 0.5, 0)})
+    ...     result = session.mesh_surface(size=0.5)
+    ...     indices = {block.element_type: index for index, block in enumerate(result.element_blocks)}
+    ...     sets = _extract_sets(session.model, list(result.element_blocks), indices)
+    >>> len(sets["load"].nodes)
+    1
+
+    """
     sets: dict[str, MeshSet] = {}
     for dimension, tag in cast(list[_DimTag], model.get_physical_groups()):
         name = model.get_physical_name(dimension, tag)

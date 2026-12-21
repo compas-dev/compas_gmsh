@@ -31,7 +31,21 @@ _OCC = type[gmsh.model.occ]
 
 
 def add_geometry(occ: _OCC, geometry: Point | Line | Polyline | Arc | Circle | Box | Cylinder | Sphere | Mesh | VolMesh) -> tuple[_DimTag, ...]:
-    """Add analytic primitives or faceted topology through Gmsh OCC."""
+    """Create OCC entities for a primitive, mesh, or volume mesh.
+
+    The OCC API must belong to an active session. Return dimension-tag
+    pairs for the added geometry in input order. Faceted inputs reuse
+    vertices and edges with common keys.
+
+    Examples
+    --------
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     ((dimension, tag),) = add_geometry(session.model.occ, Box(1))
+    >>> dimension
+    3
+
+    """
     if isinstance(geometry, Point):
         return ((0, _add_point(occ, geometry)),)
     if isinstance(geometry, Line):
@@ -83,11 +97,42 @@ def add_geometry(occ: _OCC, geometry: Point | Line | Polyline | Arc | Circle | B
 
 
 def _add_point(occ: _OCC, point: Point | Sequence[float]) -> int:
+    """Create an OCC vertex from a COMPAS point or an XYZ sequence.
+
+    Return the native point tag from the active model's OCC API.
+
+    Examples
+    --------
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     tag = _add_point(session.model.occ, [1, 2, 3])
+    ...     _ = session.model.occ.synchronize()
+    ...     found = (0, tag) in session.model.get_entities(0)
+    >>> found
+    True
+
+    """
     x, y, z = point
     return cast(int, occ.add_point(x, y, z))
 
 
 def _add_faces(occ: _OCC, faces: Mapping[int, Sequence[int]], vertices: Mapping[int, Sequence[float]]) -> dict[int, int]:
+    """Create planar OCC surfaces keyed by their input face identifiers.
+
+    Each face is an ordered loop of vertex keys into the XYZ mapping.
+    Validate all loops before creating geometry. Adjacent loops reuse a
+    signed OCC curve where they traverse the same pair of vertex keys.
+
+    Examples
+    --------
+    >>> from compas_gmsh import MeshingSession
+    >>> vertices = {0: [0, 0, 0], 1: [1, 0, 0], 2: [0, 1, 0]}
+    >>> with MeshingSession() as session:
+    ...     surfaces = _add_faces(session.model.occ, {10: [0, 1, 2]}, vertices)
+    >>> sorted(surfaces)
+    [10]
+
+    """
     if not faces:
         raise ValueError("A faceted meshing domain needs at least one face.")
     for key, face in faces.items():
@@ -111,6 +156,23 @@ def _add_faces(occ: _OCC, faces: Mapping[int, Sequence[int]], vertices: Mapping[
 
 
 def _add_volmesh(occ: _OCC, volmesh: VolMesh) -> tuple[_DimTag, ...]:
+    """Create an OCC solid for each planar-faced VolMesh cell.
+
+    Reuse the same OCC surface for both sides of each interior face.
+    Raise `ValueError` if a cell boundary is open or inconsistently
+    oriented. Return native dimension-tag pairs in cell order.
+
+    Examples
+    --------
+    >>> from compas_gmsh import MeshingSession, mesh_volume
+    >>> result = mesh_volume(Box(1), size=1, family="hex", method="transfinite")
+    >>> volume = result.to_volmesh()
+    >>> with MeshingSession() as session:
+    ...     solids = _add_volmesh(session.model.occ, volume)
+    >>> len(solids) == volume.number_of_cells()
+    True
+
+    """
     cells: list[list[int]] = []
     faces: dict[int, list[int]] = {}
     for cell in volmesh.cells():
