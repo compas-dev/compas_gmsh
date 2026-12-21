@@ -24,6 +24,10 @@ from compas_gmsh import MeshingSession
 from compas_gmsh import MeshResult
 from compas_gmsh import MeshSizing
 
+# ----------------------------------------------------------------------------
+# Geometry setup
+# ----------------------------------------------------------------------------
+
 Case = Literal["plate", "cylinder", "hex"]
 Variant = Literal["frontal", "delaunay", "subdivision", "uniform", "local", "local-optimized", "transfinite"]
 CASES: dict[Case, tuple[Variant, ...]] = {
@@ -39,6 +43,11 @@ POINT_LOAD = Point(3.5, 4, 0)
 CYLINDER = Cylinder(radius=2, height=2, frame=Frame([0, 0, 1]))
 BEARING = Polygon.from_rectangle([-0.5, -0.5, 2], 1, 1)
 BOX = Box(1.0, frame=Frame([0.5, 0.5, 0.5]))
+
+
+# ----------------------------------------------------------------------------
+# Meshing helpers
+# ----------------------------------------------------------------------------
 
 
 def _plate(session: MeshingSession, variant: Variant) -> MeshResult:
@@ -93,6 +102,11 @@ def _mesh_case(case: Case, variant: Variant) -> MeshResult:
     with MeshingSession(f"benchmark-{case}") as session:
         gmsh.option.set_number("General.NumThreads", 1)
         return mesher(session, variant)
+
+
+# ----------------------------------------------------------------------------
+# Viewing helpers
+# ----------------------------------------------------------------------------
 
 
 def add_constrained_plate(scene: Scene, result: MeshResult, name: str) -> None:
@@ -167,6 +181,10 @@ def add_bearing_volume(scene: Scene, result: MeshResult) -> None:
     )
 
 
+# ----------------------------------------------------------------------------
+# Choose a benchmark case
+# ----------------------------------------------------------------------------
+
 parser = ArgumentParser(description=__doc__)
 parser.add_argument("--case", choices=tuple(CASES), default="plate")
 parser.add_argument("--variant", help="A benchmark variant for the selected case.")
@@ -176,7 +194,16 @@ variant = args.variant or defaults[args.case]
 if variant not in CASES[args.case]:
     parser.error(f"--variant must be one of {', '.join(CASES[args.case])} for --case {args.case}")
 
+# ----------------------------------------------------------------------------
+# Processing
+# ----------------------------------------------------------------------------
+
 result = _mesh_case(args.case, variant)
+
+# ----------------------------------------------------------------------------
+# Prepare the scene
+# ----------------------------------------------------------------------------
+
 scene = Scene(f"Mesh benchmark · {args.case} · {variant}")
 if args.case == "cylinder":
     add_bearing_volume(scene, result)
@@ -198,9 +225,17 @@ else:
         boundary = PolygonalSurface(result.nodes.tolist(), faces)
         scene.add(boundary, name="Structured hex boundary", color="60A8BE", edge_color="284D59", show_edges=True)
 
+# ----------------------------------------------------------------------------
+# Results
+# ----------------------------------------------------------------------------
+
 print(f"{sum(len(block.tags) for block in result.element_blocks if block.dimension == result.dimension):,} elements")
 if result.quality is not None:
     print(f"Minimum shape score {min(float(block.shape.min()) for block in result.quality.blocks):.3f}")
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
 
 viewer = Viewer(SceneDocument(scene), config=ViewerConfig(viewport=ViewportConfig(show_grid=False)))
 if args.case == "plate":

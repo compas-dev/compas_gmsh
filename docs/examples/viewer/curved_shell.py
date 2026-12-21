@@ -21,6 +21,10 @@ from compas.geometry import Vector
 from compas.scene import Scene
 from compas_gmsh import MeshingSession
 
+# ----------------------------------------------------------------------------
+# Geometry helper
+# ----------------------------------------------------------------------------
+
 
 def extrude_arc(profile: Arc, height: float) -> Brep:
     """Build an exact trimmed cylindrical face from the original arc."""
@@ -29,6 +33,10 @@ def extrude_arc(profile: Arc, height: float) -> Brep:
     face = OCCBrep.from_extrusion(edge, Vector(0, 0, height), cap_ends=False)
     return Brep.from_native(face.native_brep)
 
+
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument("--family", choices=("triangle", "quad", "mixed"), default="triangle")
@@ -42,9 +50,17 @@ point_load = Point(0, radius, height / 2)
 shell_brep = extrude_arc(shell_profile, height)
 pressure_brep = extrude_arc(pressure_profile, height)
 
+# ----------------------------------------------------------------------------
+# Processing
+# ----------------------------------------------------------------------------
+
 with MeshingSession("curved shell") as session:
     session.imprint(shell_brep, {"point_load": point_load, "line_support": line_support, "pressure": pressure_brep})
     result = session.mesh_surface(size=0.25, family=options.family, method="subdivide" if options.family == "quad" else None)
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
 
 scene = Scene("Constrained cylindrical shell")
 x = result.nodes[:, 0]

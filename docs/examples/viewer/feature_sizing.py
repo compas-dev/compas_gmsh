@@ -14,8 +14,17 @@ from compas.scene import Scene
 from compas_gmsh import MeshingSession
 from compas_gmsh import MeshSizing
 
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
+
 cylinder = Cylinder(radius=2, height=2, frame=Frame([0, 0, 1]))
 footprint = Polygon.from_rectangle([-0.5, -0.5, 2], 1, 1)
+
+# ----------------------------------------------------------------------------
+# Processing
+# ----------------------------------------------------------------------------
+
 with MeshingSession("bearing cylinder") as session:
     session.imprint(cylinder, {"bearing": footprint})
 
@@ -28,6 +37,10 @@ with MeshingSession("bearing cylinder") as session:
         transition_distance=0.8,
     )
     result = session.mesh_volume(sizing=sizing)
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
 
 scene = Scene("Feature-based mesh sizing")
 

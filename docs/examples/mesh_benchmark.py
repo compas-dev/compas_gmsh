@@ -25,6 +25,10 @@ from compas_gmsh import MeshQualityError
 from compas_gmsh import MeshResult
 from compas_gmsh import MeshSizing
 
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
+
 Case = Literal["plate", "cylinder", "hex"]
 Variant = Literal["frontal", "delaunay", "subdivision", "uniform", "local", "local-optimized", "transfinite"]
 CASES: dict[Case, tuple[Variant, ...]] = {
@@ -40,6 +44,11 @@ POINT_LOAD = Point(3.5, 4, 0)
 CYLINDER = Cylinder(radius=2, height=2, frame=Frame([0, 0, 1]))
 BEARING = Polygon.from_rectangle([-0.5, -0.5, 2], 1, 1)
 BOX = Box(1.0, frame=Frame([0.5, 0.5, 0.5]))
+
+
+# ----------------------------------------------------------------------------
+# Meshing and timing helpers
+# ----------------------------------------------------------------------------
 
 
 def _plate(session: MeshingSession, variant: Variant, dense: bool) -> MeshResult:
@@ -107,6 +116,11 @@ def _mesh_case(case: Case, variant: Variant, dense: bool, threads: int) -> MeshR
         return mesher(session, variant, dense)
 
 
+# ----------------------------------------------------------------------------
+# Constraint checks
+# ----------------------------------------------------------------------------
+
+
 def _check_plate_constraints(result: MeshResult) -> None:
     (load_node,) = result.sets["point_load"].nodes
     assert np.allclose(result.nodes[load_node], list(POINT_LOAD))
@@ -120,6 +134,11 @@ def _check_plate_constraints(result: MeshResult) -> None:
         x, y = points[:, :, 0], points[:, :, 1]
         pressure_area += float(np.abs((x * np.roll(y, -1, axis=1) - y * np.roll(x, -1, axis=1)).sum(axis=1)).sum() / 2)
     assert np.isclose(line_length, LINE_SUPPORT.length) and np.isclose(pressure_area, PRESSURE.area)
+
+
+# ----------------------------------------------------------------------------
+# Processing and checks
+# ----------------------------------------------------------------------------
 
 
 def _trial(case: Case, variant: Variant, dense: bool, threads: int) -> dict[str, float]:
@@ -157,6 +176,11 @@ def _trial(case: Case, variant: Variant, dense: bool, threads: int) -> dict[str,
         assert np.isclose(area, 1.0)
         measurements["bearing_edge_median"] = float(np.median(edges))
     return measurements
+
+
+# ----------------------------------------------------------------------------
+# Run trials and report results
+# ----------------------------------------------------------------------------
 
 
 def _main() -> None:

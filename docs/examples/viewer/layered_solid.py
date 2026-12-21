@@ -15,6 +15,10 @@ from compas.geometry import Translation
 from compas.scene import Scene
 from compas_gmsh import MeshingSession
 
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
+
 parser = ArgumentParser(description=__doc__)
 parser.add_argument("--family", choices=("hex", "prism"), default="hex")
 options = parser.parse_args()
@@ -22,6 +26,10 @@ options = parser.parse_args()
 box = Box(2, 2, 1, frame=Frame([1, 1, 0.5]))
 base = Polygon.from_rectangle([0, 0, 0], box.xsize, box.ysize)
 footprint = Polygon.from_rectangle([0, 0, box.zsize], box.xsize, box.ysize)
+
+# ----------------------------------------------------------------------------
+# Processing
+# ----------------------------------------------------------------------------
 
 with MeshingSession("Layered solid") as session:
     model = session.model
@@ -36,6 +44,10 @@ with MeshingSession("Layered solid") as session:
 
     model.add_physical_group(2, [top[1]], name="bearing")
     result = session.mesh_volume(size=0.3, family=options.family)
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
 
 (cells,) = [block for block in result.element_blocks if block.dimension == 3]
 scene = Scene(f"Layered solid · {cells.name}")

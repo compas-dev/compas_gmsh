@@ -33,6 +33,10 @@ from compas_gmsh import MeshSizing
 from compas_gmsh import SurfaceFamily
 from compas_gmsh import mesh_surface
 
+# ----------------------------------------------------------------------------
+# Meshing helpers
+# ----------------------------------------------------------------------------
+
 
 def _hexagonal_plate(outline: Polygon, side: float) -> tuple[Mesh, list[int]]:
     """Clip a regular honeycomb to the XY plate and keep the clipped face keys."""
@@ -90,6 +94,11 @@ def mesh_layers(box: Box, family: Literal["hex", "prism", "mixed"]) -> MeshResul
         sides = result.facet_sides("interface")
         assert len(sides) == 2 * len({side.facet for side in sides})
     return result
+
+
+# ----------------------------------------------------------------------------
+# Viewing helpers
+# ----------------------------------------------------------------------------
 
 
 def add_constrained_plate(scene: Scene, result: MeshResult, name: str, *, parent: Group, triangle_color: str | None = None) -> None:
@@ -155,6 +164,10 @@ def add_volume_section(scene: Scene, result: MeshResult, name: str, parent: Grou
     )
 
 
+# ----------------------------------------------------------------------------
+# Surface setup
+# ----------------------------------------------------------------------------
+
 plate = Polygon.from_rectangle([0, 0, 0], 1.5, 1)
 pressure = Polygon([[0.65, 0.27, 0], [1.28, 0.35, 0], [1.15, 0.76, 0]])
 line_support = Line([0.15, 0.12, 0], [0.88, 0.12, 0])
@@ -168,13 +181,32 @@ surface_cases: tuple[tuple[str, SurfaceFamily, Literal["subdivide"] | None], ...
     ("Triangles + quads", "mixed", None),
 )
 sizing = MeshSizing(background_size=0.2)
+
+# ----------------------------------------------------------------------------
+# Surface processing
+# ----------------------------------------------------------------------------
+
 surfaces = {label: mesh_surface(plate, sizing=sizing, constraints=constraints, family=family, method=method) for label, family, method in surface_cases}
 hexagons, clipped_cells = _hexagonal_plate(plate, side=0.11)
+
+# ----------------------------------------------------------------------------
+# Tiling checks
+# ----------------------------------------------------------------------------
+
 assert hexagons.is_valid() and hexagons.is_manifold()
 assert isclose(hexagons.area, plate.area)
 assert {len(hexagons.face_vertices(face)) for face in set(hexagons.faces()) - set(clipped_cells)} == {6}
 
+# ----------------------------------------------------------------------------
+# Solid setup
+# ----------------------------------------------------------------------------
+
 box = Box(1.5, 1, 1, frame=Frame([0.75, 0.5, 0.5]))
+
+# ----------------------------------------------------------------------------
+# Solid processing
+# ----------------------------------------------------------------------------
+
 solids = {
     "Tetrahedra": mesh_box(box, "tet"),
     "Structured hexahedra": mesh_box(box, "hex"),
@@ -183,8 +215,16 @@ solids = {
     "Hexahedra + pyramids + tetrahedra": mesh_layers(box, "mixed"),
 }
 
+# ----------------------------------------------------------------------------
+# Element family checks
+# ----------------------------------------------------------------------------
+
 assert {block.element_type for block in surfaces["Triangles + quads"].element_blocks if block.dimension == 2} == {2, 3}
 assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].element_blocks if block.dimension == 3} == {4, 5, 7}
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
 
 scene = Scene("Meshing element families")
 surface_row = scene.add_group("Surface meshes")

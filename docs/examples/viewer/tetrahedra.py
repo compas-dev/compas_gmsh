@@ -14,14 +14,27 @@ from compas.scene import Scene
 from compas.tolerance import TOL
 from compas_gmsh import MeshingSession
 
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
+
 parser = ArgumentParser(description="Mesh a box with tetrahedra or structured hexahedra.")
 parser.add_argument("--family", choices=("tet", "hex"), default="tet")
 options = parser.parse_args()
 
 box = Box(1.0, frame=Frame([0.5, 0.5, 0.5]))
+
+# ----------------------------------------------------------------------------
+# Processing
+# ----------------------------------------------------------------------------
+
 with MeshingSession("box") as session:
     session.add(box)
     result = session.mesh_volume(size=0.25, family=options.family, method="transfinite" if options.family == "hex" else None)
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
 
 volume = result.to_volmesh()
 
