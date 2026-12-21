@@ -132,10 +132,10 @@ else:
     volume = result.to_volmesh()
 
     (face,) = volume.faces_where(sets="interface")
-    sides = result.face_owners("interface")
-    assert len(sides) == volume.number_of_cells() == 2
-    assert sides[0].facet == sides[1].facet
-    assert set(sides[0].nodes) == set(sides[1].nodes)
+    owners = result.face_owners("interface")
+    assert len(owners) == volume.number_of_cells() == 2
+    assert owners[0].facet == owners[1].facet
+    assert set(owners[0].nodes) == set(owners[1].nodes)
 
     scene = Scene("Volume result structure")
     rotation = Rotation.from_axis_and_angle([1, 0, 0], radians(49)) * Rotation.from_axis_and_angle([0, 0, 1], radians(-34))
@@ -159,15 +159,15 @@ else:
     opposite = volume.halfface_opposite_cell(face)
     add_label(scene, f"Adjacent VolMesh cells {first} and {opposite}", 0, -1.33, color=MUTED)
 
-    # Separate the cells for display and draw each FacetSide's outward normal.
+    # Separate the cells for display and draw each FacetOwner's outward normal.
     add_label(scene, "Two outward owners", center, 1.27, height=0.15)
-    for side in sides:
-        block, row = side.cell
+    for owner in owners:
+        block, row = owner.cell
         centroid = volume.cell_centroid(row)
         label_x = center + (-0.85 if centroid.x < 0 else 0.85)
         projected = centroid.transformed(rotation)
         transform = Translation.from_vector([label_x - projected.x, -projected.y, -projected.z]) * rotation
-        polygon = Polygon(result.vertices()[list(side.nodes)].tolist())
+        polygon = Polygon(result.vertices()[list(owner.nodes)].tolist())
         scene.add(
             volume,
             name=f"Owner block {block} row {row}",
@@ -183,7 +183,7 @@ else:
         end = start + polygon.normal * 0.32
         scene.add_annotation(ArrowAnnotation(start.transformed(transform), end.transformed(transform)), color=OCHRE)
         add_label(scene, f"cell = ({block}, {row})", label_x, -1.15, color=MUTED)
-        add_label(scene, f"nodes = {side.nodes}", label_x, -1.33, color=MUTED)
+        add_label(scene, f"nodes = {owner.nodes}", label_x, -1.33, color=MUTED)
 
 # ----------------------------------------------------------------------------
 # Viewing

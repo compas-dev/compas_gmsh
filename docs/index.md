@@ -18,5 +18,5 @@ The package supports:
 All automated runtime checks are headless. The wrapper does not open the Gmsh
 GUI or bundle the Gmsh SDK.
 
-See [How mesh results are structured](api/result-structure.md) for diagrams and
+See [How mesh results are structured](result-structure.md) for diagrams and
 the accessor reference.

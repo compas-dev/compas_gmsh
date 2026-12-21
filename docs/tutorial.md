@@ -44,7 +44,7 @@ including interior edges and faces. `result.cells()` keeps the full volume
 element connectivity in block and row order. For mesh editing and adjacency
 queries, use `result.to_mesh()` for a COMPAS surface mesh or
 `result.to_volmesh()` for a COMPAS volume mesh. See
-[How mesh results are structured](api/result-structure.md) for the returned
+[How mesh results are structured](result-structure.md) for the returned
 keys and examples of face ownership.
 
 ## Mesh a plate with load and support domains
@@ -142,7 +142,7 @@ for block in result.blocks(3):
 
 Pass a mapping of names to planar COMPAS polygons in `constraints`. Each
 polygon must lie on the exterior of the solid. `face_owners()` returns a tuple
-of `FacetSide` records. Each record identifies the face element and its owning
+of `FacetOwner` records. Each record identifies the face element and its owning
 volume element by block index and row index. Its node loop winds outward
 from the owning cell, regardless of the polygon's winding.
 

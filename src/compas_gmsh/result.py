@@ -25,7 +25,7 @@ Coordinates: TypeAlias = npt.NDArray[np.float64]
 Indices: TypeAlias = npt.NDArray[np.intp]
 Tags: TypeAlias = npt.NDArray[np.uint64]
 
-__all__ = ["ElementBlock", "FacetSide", "MeshResult", "MeshSet"]
+__all__ = ["ElementBlock", "FacetOwner", "MeshResult", "MeshSet"]
 
 
 def _add_set(attributes: MutableMapping[str, object], name: str) -> None:
@@ -128,8 +128,8 @@ class MeshSet:
 
 
 @dataclass(frozen=True)
-class FacetSide:
-    """One side of a triangular or quadrilateral facet in a linear volume mesh.
+class FacetOwner:
+    """A cell's ownership of a facet, including its outward node order.
 
     Attributes
     ----------
@@ -145,14 +145,19 @@ class FacetSide:
         Zero-based node indices in a loop whose right-hand normal points
         away from the owning cell.
 
+    Notes
+    -----
+    Each record describes a triangular or quadrilateral facet of a linear
+    volume mesh.
+
     Examples
     --------
-    Read the indices of one side returned by `MeshResult.face_owners()`.
+    Read the cell reference and node count from an owner record.
 
-    >>> from compas_gmsh import FacetSide
-    >>> side = FacetSide(facet=(1, 12), cell=(2, 25), local_face=0, nodes=(7, 8, 9))
-    >>> owner_block, owner_row = side.cell
-    >>> owner_block, owner_row, len(side.nodes)
+    >>> from compas_gmsh import FacetOwner
+    >>> owner = FacetOwner(facet=(1, 12), cell=(2, 25), local_face=0, nodes=(7, 8, 9))
+    >>> owner_block, owner_row = owner.cell
+    >>> owner_block, owner_row, len(owner.nodes)
     (2, 25, 3)
 
     """
@@ -440,7 +445,7 @@ class MeshResult:
                 for face in CELL_FACES[element_type]:
                     yield tuple(row[index] for index in face)
 
-    def face_owners(self, name: str) -> tuple[FacetSide, ...]:
+    def face_owners(self, name: str) -> tuple[FacetOwner, ...]:
         """Find the cells that own the faces in a named set.
 
         Parameters
@@ -450,7 +455,7 @@ class MeshResult:
 
         Returns
         -------
-        tuple[FacetSide, ...]
+        tuple[FacetOwner, ...]
             A flat tuple for the whole set. Each exterior face contributes
             one record, and each interior face contributes two. The nodes
             in each record are ordered so the normal points out of its cell.
@@ -480,32 +485,32 @@ class MeshResult:
         >>> box = Box(1, frame=Frame([0.5, 0.5, 0.5]))
         >>> footprint = Polygon.from_rectangle([0.25, 0.25, 1], 0.5, 0.5)
         >>> result = mesh_volume(box, size=0.4, family="tet", constraints={"bearing": footprint})
-        >>> side = result.face_owners("bearing")[0]
-        >>> block, row = side.cell
-        >>> set(side.nodes) <= set(result.element_blocks[block].connectivity[row])
+        >>> owner = result.face_owners("bearing")[0]
+        >>> block, row = owner.cell
+        >>> set(owner.nodes) <= set(result.element_blocks[block].connectivity[row])
         True
 
         """
         group = self.sets[name]
         if self.dimension != 3 or group.dimension != 2 or not group.elements:
-            raise ValueError("Facet sides require a nonempty surface set in a volume mesh.")
+            raise ValueError("Face ownership requires a nonempty surface set in a volume mesh.")
 
         cells = [(index, block) for index, block in enumerate(self.element_blocks) if block.dimension == 3]
         if not cells or any(block.element_type not in CELL_FACES or block.order != 1 for _, block in cells):
-            raise ValueError("Facet sides require linear tetrahedra, hexahedra, prisms, or pyramids.")
+            raise ValueError("Face ownership requires linear tetrahedra, hexahedra, prisms, or pyramids.")
 
         facets: dict[tuple[int, ...], tuple[int, int]] = {}
         for index, rows in group.elements.items():
             block = self.element_blocks[index]
             if block.element_type not in SURFACE_FAMILIES["mixed"] or block.order != 1:
-                raise ValueError("Facet sides require linear triangles or quadrilaterals.")
+                raise ValueError("Face ownership requires linear triangles or quadrilaterals.")
             for row in rows:
                 key = tuple(sorted(int(node) for node in block.connectivity[row]))
                 if key in facets:
                     raise RuntimeError(f"Facet set {name!r} contains duplicate mesh faces.")
                 facets[key] = (index, int(row))
 
-        sides: dict[tuple[int, int], list[FacetSide]] = {facet: [] for facet in facets.values()}
+        owners_by_facet: dict[tuple[int, int], list[FacetOwner]] = {facet: [] for facet in facets.values()}
         for index, block in cells:
             candidates = np.flatnonzero(np.count_nonzero(np.isin(block.connectivity, group.nodes), axis=1) >= 3)
             for row in candidates:
@@ -523,9 +528,9 @@ class MeshResult:
                         raise RuntimeError(f"Facet set {name!r} touches a degenerate cell.")
                     if orientation > 0.0:
                         nodes = (nodes[0], *nodes[:0:-1])
-                    sides[facet].append(FacetSide(facet, (index, int(row)), local_face, nodes))
+                    owners_by_facet[facet].append(FacetOwner(facet, (index, int(row)), local_face, nodes))
 
-        for facet, owners in sides.items():
+        for facet, owners in owners_by_facet.items():
             if not 1 <= len(owners) <= 2:
                 raise RuntimeError(f"Facet {facet} in set {name!r} has {len(owners)} owning cells.")
             if len(owners) == 2:
@@ -535,9 +540,9 @@ class MeshResult:
                 if reverse != first.nodes:
                     raise RuntimeError(f"Facet {facet} in set {name!r} has inconsistent owner orientations.")
 
-        return tuple(side for owners in sides.values() for side in owners)
+        return tuple(owner for owners in owners_by_facet.values() for owner in owners)
 
-    def facet_sides(self, name: str) -> tuple[FacetSide, ...]:
+    def facet_sides(self, name: str) -> tuple[FacetOwner, ...]:
         """Return `face_owners(name)` using the original method name.
 
         Pass a named face set. The returned records contain the outward node
