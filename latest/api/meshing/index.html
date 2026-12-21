@@ -1595,8 +1595,8 @@ and shows how to use the result after the session closes.</p>
               (<code><span title="compas.geometry.Polygon">Polygon</span> | <span title="compas.geometry.Brep">Brep</span> | <span title="str">str</span> | <span title="os.PathLike">PathLike</span>[<span title="str">str</span>]</code>)
           –
           <div class="doc-md-description">
-            <p>A simple planar COMPAS polygon, a surface BRep with a STEP exporter,
-or a path to a STEP file containing surfaces.</p>
+            <p>A simple planar COMPAS polygon, a surface BRep with a BREP or STEP
+exporter, or a path to a STEP file containing surfaces.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -1815,8 +1815,8 @@ planar meshing options are supplied with a BRep or STEP input.</p>
               (<code><span title="compas.geometry.Brep">Brep</span> | <span title="str">str</span> | <span title="os.PathLike">PathLike</span>[<span title="str">str</span>]</code>)
           –
           <div class="doc-md-description">
-            <p>A solid COMPAS BRep with a STEP exporter or a path to a STEP file
-containing solids.</p>
+            <p>A solid COMPAS BRep with a BREP or STEP exporter, or a path to a STEP
+file containing solids.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -2267,7 +2267,7 @@ native mesh commands. <code>mesh_surface()</code> synchronizes automatically.</p
 
     <div class="doc doc-contents ">
 
-        <p>Import a COMPAS BRep through its STEP exporter.</p>
+        <p>Import a COMPAS BRep into the session's OCC model.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -2277,7 +2277,7 @@ native mesh commands. <code>mesh_surface()</code> synchronizes automatically.</p
               (<code><span title="compas.geometry.Brep">Brep</span></code>)
           –
           <div class="doc-md-description">
-            <p>Boundary representation with an available STEP export backend.</p>
+            <p>Boundary representation with an Open CASCADE BREP or STEP exporter.</p>
           </div>
         </li>
     </ul>
@@ -2302,7 +2302,8 @@ intermediate file is removed before the method returns.</p>
               <code><span title="RuntimeError">RuntimeError</span></code>
             –
           <div class="doc-md-description">
-            <p>If called outside an active session.</p>
+            <p>If called outside an active session or the BREP reader returns
+no CAD entities.</p>
           </div>
         </li>
     </ul>
@@ -2310,8 +2311,10 @@ intermediate file is removed before the method returns.</p>
 
 <details class="note" open>
   <summary>Notes</summary>
-  <p>The temporary STEP file is also removed if export or import fails.
-The BRep backend must support STEP export.</p>
+  <p>Use a temporary <code>.brep</code> file when an Open CASCADE BREP writer is
+available for the geometry. Use STEP otherwise. Files are removed even if
+export or import fails. The import includes lower-dimensional CAD
+entities. Synchronize OCC before using the native model API.</p>
 </details>
 
 <p><span class="doc-section-title">Examples:</span></p>

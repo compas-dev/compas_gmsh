@@ -1109,7 +1109,7 @@
 
 <h1 id="brep-import-and-cleanup">BRep import and cleanup<a class="headerlink" href="#brep-import-and-cleanup" title="Permanent link">¤</a></h1>
 <p>Pass a COMPAS BRep directly to <code>mesh_volume()</code>. The wrapper exchanges the
-geometry through a temporary STEP file and finalizes Gmsh before returning.
+COMPAS OCC geometry through a temporary <code>.brep</code> file and finalizes Gmsh before returning.
 The Viewer displays the original BRep, the detached mesh, and the tetrahedra
 that own the bearing facets.</p>
 <p><a href="../../assets/images/viewer/brep_cleanup.png"><img alt="Original BRep beside the imported tetrahedral mesh with a bearing patch and its owning cells" src="../../assets/images/viewer/brep_cleanup.png" /></a></p>

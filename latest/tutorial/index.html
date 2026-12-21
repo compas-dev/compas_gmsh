@@ -1412,9 +1412,10 @@ registers each named group for use through <code>result.sets</code>.</p>
 arc together with a cylindrical pressure patch. The point and arc meet at a
 shared mesh node.</p>
 <h2 id="mesh-a-solid">Mesh a solid<a class="headerlink" href="#mesh-a-solid" title="Permanent link">¤</a></h2>
-<p>Pass a STEP path or a COMPAS BRep to <code>mesh_volume()</code>. A BRep needs a working
-STEP exporter such as COMPAS OCC. The package removes the intermediate STEP
-file after import, including on error.</p>
+<p>Pass a STEP path or a COMPAS BRep to <code>mesh_volume()</code>. For a COMPAS BRep,
+the package uses a temporary Open CASCADE <code>.brep</code> file if the backend
+supports that export. Other backends use STEP. The temporary file is
+removed even if import fails.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_volume</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="s2">"solid.step"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
