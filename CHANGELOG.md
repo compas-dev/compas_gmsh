@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Restored the table of contents on the API reference pages.
 * Made the COMPAS Desktop examples runnable as standalone scripts.
 * Used native `.brep` exchange for OCC-backed BReps, with STEP for other backends.
-* Use `MeshResult.face_owners()` to find the cells and outward node order for a named face set. The returned records are named `FacetOwner`. `facet_sides()` and `FacetSide` remain available for compatibility.
+* Use `MeshResult.face_owners()` to find the cells and outward node order for a named face set. `facet_sides()` remains available for compatibility.
+* **Breaking:** Replace `FacetSide` imports and type annotations with `FacetOwner`, the class returned by the face ownership methods.
 
 ### Removed
 

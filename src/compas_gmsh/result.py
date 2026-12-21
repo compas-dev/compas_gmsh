@@ -25,7 +25,7 @@ Coordinates: TypeAlias = npt.NDArray[np.float64]
 Indices: TypeAlias = npt.NDArray[np.intp]
 Tags: TypeAlias = npt.NDArray[np.uint64]
 
-__all__ = ["ElementBlock", "FacetOwner", "FacetSide", "MeshResult", "MeshSet"]
+__all__ = ["ElementBlock", "FacetOwner", "MeshResult", "MeshSet"]
 
 
 def _add_set(attributes: MutableMapping[str, object], name: str) -> None:
@@ -148,7 +148,7 @@ class FacetOwner:
     Notes
     -----
     Each record describes a triangular or quadrilateral facet of a linear
-    volume mesh. `FacetSide` is a compatibility alias for this class.
+    volume mesh.
 
     Examples
     --------
@@ -166,9 +166,6 @@ class FacetOwner:
     cell: tuple[int, int]
     local_face: int
     nodes: tuple[int, ...]
-
-
-FacetSide = FacetOwner
 
 
 @dataclass(frozen=True, eq=False)

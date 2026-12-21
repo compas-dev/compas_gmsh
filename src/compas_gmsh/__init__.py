@@ -5,7 +5,6 @@ from .quality import MeshQuality
 from .quality import MeshQualityError
 from .result import ElementBlock
 from .result import FacetOwner
-from .result import FacetSide
 from .result import MeshResult
 from .result import MeshSet
 from .session import MeshingSession
@@ -26,7 +25,6 @@ __all__ = [
     "ElementBlock",
     "ElementQuality",
     "FacetOwner",
-    "FacetSide",
     "MeshQuality",
     "MeshQualityError",
     "MeshResult",

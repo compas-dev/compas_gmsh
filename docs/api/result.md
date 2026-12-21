@@ -9,8 +9,6 @@ illustrations of node indices, element blocks, named sets, and face ownership.
 
 ::: compas_gmsh.MeshSet
 
-<a id="compas_gmsh.FacetSide"></a>
-
 ::: compas_gmsh.FacetOwner
 
 ::: compas_gmsh.ElementQuality
