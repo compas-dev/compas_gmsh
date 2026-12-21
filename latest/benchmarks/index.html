@@ -11,10 +11,10 @@
         <link rel="canonical" href="https://compas-dev.github.io/compas_gmsh/latest/benchmarks/">
       
       
-        <link rel="prev" href="../examples/brep-cleanup/">
+        <link rel="prev" href="../result-structure/">
       
       
-        <link rel="next" href="../api/meshing/">
+        <link rel="next" href="../examples/">
       
       
         
@@ -352,7 +352,200 @@
       
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../result-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
     
+  
+    Result structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mesh benchmarks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mesh benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#run-the-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run the trials
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-to-inspect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to inspect
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What to inspect">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#constrained-plate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constrained plate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cylinder-with-a-bearing-patch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cylinder with a bearing patch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#structured-hexahedral-box" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Structured hexahedral box
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sample-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#headless-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Headless script
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compas-desktop-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        COMPAS Desktop script
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
   
   
   
@@ -379,8 +572,6 @@
       
         
       
-        
-      
     
     
     
@@ -390,11 +581,13 @@
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -416,14 +609,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -659,175 +852,6 @@
 
               
             
-              
-                
-  
-  
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Mesh benchmarks
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Mesh benchmarks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#run-the-trials" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Run the trials
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-to-inspect" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        What to inspect
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="What to inspect">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#constrained-plate" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Constrained plate
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cylinder-with-a-bearing-patch" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cylinder with a bearing patch
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#structured-hexahedral-box" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Structured hexahedral box
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#sample-results" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sample results
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#headless-script" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Headless script
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#compas-desktop-script" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        COMPAS Desktop script
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -848,8 +872,6 @@
       
         
       
-        
-      
     
     
     
@@ -865,10 +887,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
             
   
   
@@ -886,8 +908,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -912,34 +934,6 @@
     
   
     Meshing
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api/result-structure/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Result structure
   
 
     
@@ -1018,10 +1012,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
             
   
   
@@ -1039,8 +1033,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1282,12 +1276,12 @@
 
 
 <h1 id="mesh-benchmarks">Mesh benchmarks<a class="headerlink" href="#mesh-benchmarks" title="Permanent link">¤</a></h1>
-<p>The <a href="../examples/mesh_benchmark.py">benchmark script</a> exercises mesh generation,
+<p>The <a href="mesh_benchmark.py">benchmark script</a> exercises mesh generation,
 element quality checks, and named constraints through the same APIs used by the
 examples. It writes one CSV row per configuration.</p>
 <h2 id="run-the-trials">Run the trials<a class="headerlink" href="#run-the-trials" title="Permanent link">¤</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>python<span class="w"> </span>docs/examples/mesh_benchmark.py
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>python<span class="w"> </span>docs/examples/mesh_benchmark.py<span class="w"> </span>--scale<span class="w"> </span>dense<span class="w"> </span>--threads<span class="w"> </span><span class="m">8</span><span class="w"> </span>--trials<span class="w"> </span><span class="m">3</span><span class="w"> </span>&gt;<span class="w"> </span>mesh-benchmark.csv
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>python<span class="w"> </span>docs/benchmarks/mesh_benchmark.py
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>python<span class="w"> </span>docs/benchmarks/mesh_benchmark.py<span class="w"> </span>--scale<span class="w"> </span>dense<span class="w"> </span>--threads<span class="w"> </span><span class="m">8</span><span class="w"> </span>--trials<span class="w"> </span><span class="m">3</span><span class="w"> </span>&gt;<span class="w"> </span>mesh-benchmark.csv
 </span></code></pre></div>
 <p>The default reference run uses one thread and three trials. Use <code>--case plate</code>,
 <code>--case cylinder</code>, or <code>--case hex</code> to run a single geometry. To measure thread
@@ -1938,7 +1932,7 @@ hexahedra, quality measurement took about three quarters of the total time.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../examples/brep-cleanup/" class="md-footer__link md-footer__link--prev" aria-label="Previous: BRep import and cleanup">
+          <a href="../result-structure/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Result structure">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1948,20 +1942,20 @@ hexahedra, quality measurement took about three quarters of the total time.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                BRep import and cleanup
+                Result structure
               </div>
             </div>
           </a>
         
         
           
-          <a href="../api/meshing/" class="md-footer__link md-footer__link--next" aria-label="Next: Meshing">
+          <a href="../examples/" class="md-footer__link md-footer__link--next" aria-label="Next: Overview">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Meshing
+                Overview
               </div>
             </div>
             <div class="md-footer__button md-icon">

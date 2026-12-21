@@ -14,7 +14,7 @@
         <link rel="prev" href="../installation/">
       
       
-        <link rel="next" href="../examples/">
+        <link rel="next" href="../result-structure/">
       
       
         
@@ -550,13 +550,65 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../result-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Result structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mesh benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
     
     
       
         
           
-        
-      
         
       
         
@@ -590,7 +642,7 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -612,14 +664,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -855,34 +907,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../benchmarks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Mesh benchmarks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -903,8 +927,6 @@
       
         
       
-        
-      
     
     
     
@@ -920,10 +942,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
             
   
   
@@ -941,8 +963,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -967,34 +989,6 @@
     
   
     Meshing
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api/result-structure/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Result structure
   
 
     
@@ -1073,10 +1067,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
             
   
   
@@ -1094,8 +1088,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1427,7 +1421,7 @@ including interior edges and faces. <code>result.cells()</code> keeps the full v
 element connectivity in block and row order. For mesh editing and adjacency
 queries, use <code>result.to_mesh()</code> for a COMPAS surface mesh or
 <code>result.to_volmesh()</code> for a COMPAS volume mesh. See
-<a href="../api/result-structure/">How mesh results are structured</a> for the returned
+<a href="../result-structure/">How mesh results are structured</a> for the returned
 keys and examples of face ownership.</p>
 <h2 id="mesh-a-plate-with-load-and-support-domains">Mesh a plate with load and support domains<a class="headerlink" href="#mesh-a-plate-with-load-and-support-domains" title="Permanent link">¤</a></h2>
 <p>Use <code>holes</code> for polygonal openings and <code>constraints</code> for named regions on a
@@ -1507,7 +1501,7 @@ removed even if import fails.</p>
 <h2 id="apply-a-bearing-patch-to-a-solid-boundary">Apply a bearing patch to a solid boundary<a class="headerlink" href="#apply-a-bearing-patch-to-a-solid-boundary" title="Permanent link">¤</a></h2>
 <p>Pass a mapping of names to planar COMPAS polygons in <code>constraints</code>. Each
 polygon must lie on the exterior of the solid. <code>face_owners()</code> returns a tuple
-of <code>FacetSide</code> records. Each record identifies the face element and its owning
+of <code>FacetOwner</code> records. Each record identifies the face element and its owning
 volume element by block index and row index. Its node loop winds outward
 from the owning cell, regardless of the polygon's winding.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Box</span><span class="p">,</span> <span class="n">Polygon</span>
@@ -1710,13 +1704,13 @@ same coordinate system and length units throughout the model.</p>
         
         
           
-          <a href="../examples/" class="md-footer__link md-footer__link--next" aria-label="Next: Overview">
+          <a href="../result-structure/" class="md-footer__link md-footer__link--next" aria-label="Next: Result structure">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Overview
+                Result structure
               </div>
             </div>
             <div class="md-footer__button md-icon">
