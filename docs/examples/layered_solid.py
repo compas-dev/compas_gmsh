@@ -41,6 +41,6 @@ with MeshingSession("Layered solid") as session:
 # Results
 # ----------------------------------------------------------------------------
 
-(cells,) = [block for block in result.element_blocks if block.dimension == 3]
+(cells,) = result.blocks(3)
 print(cells.name, len(cells.tags), "cells in four layers")
 print(len(result.face_owners("bearing")), "outward-oriented bearing facets")

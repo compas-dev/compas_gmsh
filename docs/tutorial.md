@@ -10,12 +10,13 @@ plate = Polygon.from_rectangle([0.0, 0.0, 0.0], 1.0, 1.0)
 result = mesh_surface(plate, size=0.2)
 ```
 
-`size` is an upper bound on the Gmsh target size, in the geometry's length
-units. Each row in `result.nodes` contains three coordinates. Each block in
-`result.element_blocks` contains the elements of one Gmsh type. Its connectivity
-uses zero-based indices into `result.nodes` in native Gmsh node order. The result
-includes boundary elements alongside the plate triangles. `result.node_tags`
-gives the native Gmsh tag for each node row.
+`size` is an upper bound on the Gmsh target size in the geometry's length
+units. `result.vertices()` returns the shared XYZ coordinate table, and
+`result.node_tags` gives the native Gmsh tag for each row. Each element block
+groups one Gmsh element type and order. Its connectivity uses zero-based
+indices into the coordinate table in native local node order. Use
+`result.blocks(2)` for the surface blocks and `result.blocks(1)` for the
+line element blocks along boundaries and constraints.
 
 ## Pass connectivity to an FE backend
 
@@ -27,24 +28,24 @@ available for boundary conditions and loads.
 nodes = result.vertices()
 blocks = result.blocks(result.dimension)
 connectivity_by_type = {block.element_type: block.connectivity for block in blocks}
+first_block_indices = result.block_node_indices(blocks[0])
 first_block_nodes = result.block_nodes(blocks[0])
 ```
 
-The node table and connectivity are read-only. `block_nodes()` returns the
-unique coordinates referenced by the selected block, in the order returned by
-`block_node_indices()`. The backend adapter
-can pass them through if it accepts zero-based indices and Gmsh node
-ordering. Translate numbering and local node order where the backend
-requires a different convention. For a solid surface load,
-`result.face_owners(name)` also provides the owning cells and outward
-node loops directly from the result.
+The node table and connectivity are read-only. `block_node_indices()`
+returns the unique indices used by the selected block in ascending order.
+`block_nodes()` returns their coordinates in the same order. Connectivity
+still indexes the shared table `nodes`. A backend that expects a block-local
+node table needs remapped connectivity. Both accessors accept an
+`ElementBlock` or its index in `result.element_blocks`.
 
 Use `result.edges()` and `result.faces()` for unique corner connectivity,
 including interior edges and faces. `result.cells()` keeps the full volume
-element connectivity. For mesh editing, use `result.to_mesh()` for a COMPAS
-surface mesh or `result.to_volmesh()` for a COMPAS volume mesh.
-These conversions build independent data structures with connectivity
-and adjacency information.
+element connectivity in block and row order. For mesh editing and adjacency
+queries, use `result.to_mesh()` for a COMPAS surface mesh or
+`result.to_volmesh()` for a COMPAS volume mesh. See
+[How mesh results are structured](api/result-structure.md) for the returned
+keys and examples of face ownership.
 
 ## Mesh a plate with load and support domains
 
@@ -60,7 +61,7 @@ from compas_gmsh import mesh_surface
 
 plate = Polygon.from_rectangle([0, 0, 0], 8, 6)
 opening = Polygon.from_rectangle([1, 1, 0], 1, 1)
-footprint = Polygon.from_rectangle([4, 2, 0], 2, 2)
+pressure_footprint = Polygon.from_rectangle([4, 2, 0], 2, 2)
 plate_result = mesh_surface(
     plate,
     size=0.4,
@@ -68,13 +69,14 @@ plate_result = mesh_surface(
     constraints={
         "point_load": Point(3.5, 4, 0),
         "line_support": Line([3, 3, 0], [7, 3, 0]),
-        "pressure": footprint,
+        "pressure": pressure_footprint,
     },
 )
 
-(load_node,) = plate_result.sets["point_load"].nodes
-for block_index, rows in plate_result.sets["pressure"].elements.items():
-    pressure_faces = plate_result.element_blocks[block_index].connectivity[rows]
+plate_mesh = plate_result.to_mesh()
+(load_vertex,) = plate_mesh.vertices_where(sets="point_load")
+support_edges = list(plate_mesh.edges_where(sets="line_support"))
+pressure_faces = list(plate_mesh.faces_where(sets="pressure"))
 ```
 
 The plate outline determines the surface orientation. Constraints may touch or
@@ -109,6 +111,7 @@ with MeshingSession() as session:
     result = session.mesh_surface(size=0.25)
 
 load_nodes = result.sets["load"].nodes
+load_points = result.vertices()[load_nodes]
 ```
 
 The same call accepts an existing shell BRep and constraints that follow the
@@ -131,36 +134,35 @@ from compas.geometry import Box
 from compas_gmsh import mesh_volume
 
 result = mesh_volume(Box(2, 1, 1), size=0.25)
-for block in result.element_blocks:
-    if block.dimension == 3:
-        print(block.name, len(block.connectivity))
+for block in result.blocks(3):
+    print(block.name, len(block.connectivity), len(result.block_node_indices(block)))
 ```
 
 ## Apply a bearing patch to a solid boundary
 
 Pass a mapping of names to planar COMPAS polygons in `constraints`. Each
-polygon must lie on the exterior of the solid. `face_owners()` gives the
-element-block and row indices of each facet and its owning tetrahedron. The
-node order gives a normal pointing away from the owning tetrahedron, regardless
-of the polygon's winding.
+polygon must lie on the exterior of the solid. `face_owners()` returns a tuple
+of `FacetSide` records. Each record identifies the face element and its owning
+volume element by block index and row index. Its node loop winds outward
+from the owning cell, regardless of the polygon's winding.
 
 ```python
-from compas.geometry import Polygon
+from compas.geometry import Box, Polygon
 from compas_gmsh import mesh_volume
 
-footprint = Polygon.from_rectangle([0.5, 0.5, 1.0], 1.0, 1.0)
-result = mesh_volume("block.step", size=0.35, constraints={"bearing": footprint})
-for side in result.face_owners("bearing"):
-    block_index, cell_row = side.cell
-    cell = result.element_blocks[block_index].connectivity[cell_row]
-    facet_points = result.nodes[list(side.nodes)]
+bearing_footprint = Polygon.from_rectangle([-0.25, -0.25, 0.5], 0.5, 0.5)
+bearing_result = mesh_volume(Box(1), size=0.35, constraints={"bearing": bearing_footprint})
+for owner in bearing_result.face_owners("bearing"):
+    block_index, cell_row = owner.cell
+    cell = bearing_result.element_blocks[block_index].connectivity[cell_row]
+    face_points = bearing_result.vertices()[list(owner.nodes)]
 ```
 
-The [STEP bearing example](examples/bearing.py) builds the input solid and
-runs the full workflow. For adjacent solids, imprint the volumes together
-before meshing and tag their shared CAD surface as a physical group. Its
-facets share the same nodes and have two sides, each oriented outward from
-its own cell. This lets the FE adapter select the required side by cell.
+The [STEP bearing example](examples/bearing.md) runs the same workflow with
+a STEP input. For adjacent solids, imprint the volumes together and name
+their shared surface before meshing. Each interior face element contributes
+two owner records, with a node loop oriented outward from each cell. Each
+exterior face element contributes one record.
 
 ## Find named sets on a COMPAS mesh
 
@@ -172,21 +174,18 @@ An entity can belong to several sets. Read the full list for a face with
 entities exist in the exported topology.
 
 ```python
-# On the plate with load and support domains
-plate_mesh = plate_result.to_mesh()
-support_edges = list(plate_mesh.edges_where(sets="line_support"))
-pressure_faces = list(plate_mesh.faces_where(sets="pressure"))
-
 # On the solid with a bearing patch
-volume = result.to_volmesh()
+volume = bearing_result.to_volmesh()
 bearing_faces = list(volume.faces_where(sets="bearing"))
 bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
 ```
 
 An interior face appears once in `faces_where()` and shares its attributes
 across both halffaces. Use `halfface_opposite_cell(face)` to find the cell on
-the other side. The original `MeshResult` provides the element-block
-connectivity and the outward node order for each owning cell.
+the other side, or `cells_where(sets=name)` to select cells in a named volume
+group. Use `result.sets[name]` when you need the native block and row indices,
+and `result.face_owners(name)` when you need each owning cell's outward node
+order.
 
 ## Choose an element family
 
@@ -201,7 +200,7 @@ volume API, `family="hex"` selects hexahedra, which are cells with six
 quadrilateral faces.
 
 ```python
-result = mesh_surface(plate, size=0.4, family="quad", holes=[opening], constraints={"pressure": footprint})
+result = mesh_surface(plate, size=0.4, family="quad", holes=[opening], constraints={"pressure": pressure_footprint})
 mesh = result.to_mesh()
 ```
 
@@ -326,7 +325,7 @@ with MeshingSession("plate") as session:
     result = session.mesh_surface(size=0.2)
 
 plate_set = result.sets["plate"]
-plate_points = result.nodes[plate_set.nodes]
+plate_points = result.vertices()[plate_set.nodes]
 for block_index, rows in plate_set.elements.items():
     plate_elements = result.element_blocks[block_index].connectivity[rows]
 ```

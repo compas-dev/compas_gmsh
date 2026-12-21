@@ -489,7 +489,7 @@ class MeshingSession:
         >>> with MeshingSession() as session:
         ...     _ = session.add(Polygon.from_rectangle([0, 0, 0], 1, 1))
         ...     result = session.mesh_surface(size=0.4, family="quad", method="subdivide")
-        >>> {block.connectivity.shape[1] for block in result.element_blocks if block.dimension == 2}
+        >>> {block.connectivity.shape[1] for block in result.blocks(2)}
         {4}
 
         """
@@ -551,7 +551,7 @@ class MeshingSession:
         ...     _ = session.imprint(panel, {"load": Point(1, 0.5, 0)})
         ...     result = session.mesh_surface(size=0.5)
         >>> (node,) = result.sets["load"].nodes
-        >>> result.nodes[node].tolist()
+        >>> result.vertices()[node].tolist()
         [1.0, 0.5, 0.0]
 
         """
@@ -652,7 +652,7 @@ class MeshingSession:
         >>> with MeshingSession() as session:
         ...     _ = session.add(Box(1))
         ...     result = session.mesh_volume(size=0.5, family="hex", method="transfinite")
-        >>> (cells,) = [block for block in result.element_blocks if block.dimension == 3]
+        >>> (cells,) = result.blocks(3)
         >>> cells.connectivity.shape[1]
         8
 
@@ -876,7 +876,7 @@ def mesh_surface(
     >>> opening = Polygon.from_rectangle([0.5, 0.5, 0], 0.5, 0.5)
     >>> result = mesh_surface(outline, size=0.35, holes=[opening], constraints={"load": Point(2, 1, 0)})
     >>> (node,) = result.sets["load"].nodes
-    >>> result.nodes[node].tolist()
+    >>> result.vertices()[node].tolist()
     [2.0, 1.0, 0.0]
 
     """

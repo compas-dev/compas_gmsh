@@ -202,7 +202,7 @@ class MeshResult:
     >>> result = mesh_surface(Polygon.from_rectangle([0, 0, 0], 1, 1), family="triangle")
     >>> (block,) = result.blocks(2)
     >>> indices = block.connectivity[0]
-    >>> result.nodes[indices].shape, result.node_tags[indices].shape
+    >>> result.vertices()[indices].shape, result.node_tags[indices].shape
     ((3, 3), (3,))
 
     """

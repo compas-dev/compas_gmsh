@@ -52,14 +52,14 @@ result = mesh_surface(
 # ----------------------------------------------------------------------------
 
 scene = Scene("Constrained plate")
-x = result.nodes[:, 0]
+x = result.vertices()[:, 0]
 offset = 1.3 * float(x.max() - x.min())
 source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
-scene.add(plate, parent=source, name="Plate boundary", color="83BDB8", show_fill=False, boundary_width=2)
-scene.add(opening, parent=source, name="Opening", color="83BDB8", show_fill=False, boundary_width=2)
-scene.add(footprint, parent=source, name="Pressure footprint", color="F3AC59", boundary_width=2)
-scene.add(line_support, parent=source, name="Line support", color="165CC7", stroke_width=2.5)
-scene.add(point_load, parent=source, name="Point load", color="C82F51", point_size=12)
+scene.add(plate, parent=source, name="Plate boundary", color="83BDB8", show_fill=False, boundarywidth=2)
+scene.add(opening, parent=source, name="Opening", color="83BDB8", show_fill=False, boundarywidth=2)
+scene.add(footprint, parent=source, name="Pressure footprint", color="F3AC59", boundarywidth=2)
+scene.add(line_support, parent=source, name="Line support", color="165CC7", linewidth=2.5)
+scene.add(point_load, parent=source, name="Point load", color="C82F51", pointsize=12)
 
 mesh = result.to_mesh()
 face_colors = ColorDict(default="CBD5E1")
@@ -73,8 +73,8 @@ for u, v in mesh.edges_where(sets="line_support"):
 
 (load_node,) = mesh.vertices_where(sets="point_load")
 x, y, z = mesh.vertex_coordinates(load_node)
-scene.add(mesh, name="Plate mesh", face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
-scene.add(Point(x, y, z), name="Point load", color="C82F51", point_size=12)
+scene.add(mesh, name="Plate mesh", facecolor=face_colors, edgecolor=edge_colors, edgewidth=1.5, show_edges=True, show_vertices=False)
+scene.add(Point(x, y, z), name="Point load", color="C82F51", pointsize=12)
 
 config = ViewerConfig(viewport=ViewportConfig(initial_view=View.TOP, initial_render_mode=RenderMode.FLAT, show_grid=False))
 Viewer(SceneDocument(scene), config=config).show()

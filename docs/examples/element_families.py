@@ -138,14 +138,14 @@ solids = {
 # Element family checks
 # ----------------------------------------------------------------------------
 
-assert {block.element_type for block in surfaces["Triangles + quads"].element_blocks if block.dimension == 2} == {2, 3}
-assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].element_blocks if block.dimension == 3} == {4, 5, 7}
+assert {block.element_type for block in surfaces["Triangles + quads"].blocks(2)} == {2, 3}
+assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].blocks(3)} == {4, 5, 7}
 
 # ----------------------------------------------------------------------------
 # Results
 # ----------------------------------------------------------------------------
 
 for label, result in (surfaces | solids).items():
-    counts = ", ".join(f"{len(block.tags)} × {block.name}" for block in result.element_blocks if block.dimension == result.dimension)
+    counts = ", ".join(f"{len(block.tags)} × {block.name}" for block in result.blocks(result.dimension))
     print(label, counts, sep="  ")
 print(f"Hexagonal tiling  {hexagons.number_of_faces() - len(clipped_cells)} regular hexagons, {len(clipped_cells)} clipped boundary cells")

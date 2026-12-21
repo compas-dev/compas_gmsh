@@ -58,7 +58,7 @@ for face in volume.faces_where(sets="interface"):
     other_cell = volume.halfface_opposite_cell(face)
 ```
 
-`result.face_owners("interface")` instead returns two
+`result.face_owners("interface")` returns two
 [`FacetSide`](result.md#compas_gmsh.FacetSide) records for this interface
 element. The separated view shows how `side.nodes` winds in opposite
 directions for the two cells, so each arrow points out of its own cell.
@@ -78,7 +78,14 @@ An exterior face has one owner record.
 | A named domain or constraint | `result.sets[name]` | Node indices and element row arrays keyed by original block index |
 | A named face and the outward node order for each owning cell | `result.face_owners(name)` | A tuple of owner records, with one record for each face–cell pair |
 | COMPAS topology with selectable named regions | `result.to_mesh()`, `result.to_volmesh()` | A `Mesh` or `VolMesh` with `sets` attributes on the matching entities |
+| Keys in an exported set | `vertices_where(sets=name)`, `edges_where(sets=name)`, `faces_where(sets=name)`, `cells_where(sets=name)` | Iterators over matching COMPAS keys, with cell queries available on `VolMesh` |
 | Element validity and shape scores | `result.quality` | Measurements indexed by element block, with failing Gmsh tags |
+
+`blocks(dimension)` selects point (`0`), line (`1`), surface (`2`), or
+volume (`3`) element blocks. Use `blocks()` to get all blocks in the same
+order as `element_blocks`. References from sets, face owners, and quality
+reports use that original order. Exported `Mesh` face keys and `VolMesh`
+cell keys follow the concatenated rows of their exported blocks.
 
 ## Open the illustrations in COMPAS Desktop
 

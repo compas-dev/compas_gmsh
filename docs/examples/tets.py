@@ -28,5 +28,5 @@ with MeshingSession("box") as session:
 # Results
 # ----------------------------------------------------------------------------
 
-(cells,) = [block for block in result.element_blocks if block.dimension == 3]
-print(cells.name, len(cells.connectivity), "cells", len(result.nodes), "nodes")
+(cells,) = result.blocks(3)
+print(cells.name, len(cells.connectivity), "cells", len(result.vertices()), "nodes")

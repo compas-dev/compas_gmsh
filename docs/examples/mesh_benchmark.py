@@ -122,15 +122,16 @@ def _mesh_case(case: Case, variant: Variant, dense: bool, threads: int) -> MeshR
 
 
 def _check_plate_constraints(result: MeshResult) -> None:
+    nodes = result.vertices()
     (load_node,) = result.sets["point_load"].nodes
-    assert np.allclose(result.nodes[load_node], list(POINT_LOAD))
+    assert np.allclose(nodes[load_node], list(POINT_LOAD))
     line_length = 0.0
     for block, rows in result.sets["line_support"].elements.items():
-        points = result.nodes[result.element_blocks[block].connectivity[rows]]
+        points = nodes[result.element_blocks[block].connectivity[rows]]
         line_length += float(np.linalg.norm(points[:, 1] - points[:, 0], axis=1).sum())
     pressure_area = 0.0
     for block, rows in result.sets["pressure"].elements.items():
-        points = result.nodes[result.element_blocks[block].connectivity[rows]]
+        points = nodes[result.element_blocks[block].connectivity[rows]]
         x, y = points[:, :, 0], points[:, :, 1]
         pressure_area += float(np.abs((x * np.roll(y, -1, axis=1) - y * np.roll(x, -1, axis=1)).sum(axis=1)).sum() / 2)
     assert np.isclose(line_length, LINE_SUPPORT.length) and np.isclose(pressure_area, PRESSURE.area)
@@ -170,7 +171,7 @@ def _trial(case: Case, variant: Variant, dense: bool, threads: int) -> dict[str,
     }
     if case == "cylinder":
         sides = result.face_owners("bearing")
-        points = result.nodes[np.asarray([side.nodes for side in sides])]
+        points = result.vertices()[np.asarray([side.nodes for side in sides])]
         edges = np.linalg.norm(points - np.roll(points, -1, axis=1), axis=2)
         area = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1).sum() / 2
         assert np.isclose(area, 1.0)

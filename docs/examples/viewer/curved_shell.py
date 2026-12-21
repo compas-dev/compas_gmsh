@@ -63,13 +63,13 @@ with MeshingSession("curved shell") as session:
 # ----------------------------------------------------------------------------
 
 scene = Scene("Constrained cylindrical shell")
-x = result.nodes[:, 0]
+x = result.vertices()[:, 0]
 offset = 1.3 * float(x.max() - x.min())
 source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
-scene.add(shell_brep, parent=source, name="Cylindrical surface", color="83BDB8", show_edges=True, edge_color="3B7772", edge_width=1.5)
-scene.add(pressure_brep, parent=source, name="Pressure patch", show_fill=False, show_edges=True, edge_color="F3AC59", edge_width=2.5)
-scene.add(line_support, parent=source, name="Support arc", color="165CC7", stroke_width=2.5)
-scene.add(point_load, parent=source, name="Point load", color="C82F51", point_size=12)
+scene.add(shell_brep, parent=source, name="Cylindrical surface", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5)
+scene.add(pressure_brep, parent=source, name="Pressure patch", show_fill=False, show_edges=True, edgecolor="F3AC59", edgewidth=2.5)
+scene.add(line_support, parent=source, name="Support arc", color="165CC7", linewidth=2.5)
+scene.add(point_load, parent=source, name="Point load", color="C82F51", pointsize=12)
 
 mesh = result.to_mesh()
 face_colors = ColorDict(default="CBD5E1")
@@ -83,8 +83,8 @@ for u, v in mesh.edges_where(sets="line_support"):
 
 (load_node,) = mesh.vertices_where(sets="point_load")
 x, y, z = mesh.vertex_coordinates(load_node)
-scene.add(mesh, name="Cylindrical shell mesh", face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
-scene.add(Point(x, y, z), name="Point load", color="C82F51", point_size=12)
+scene.add(mesh, name="Cylindrical shell mesh", facecolor=face_colors, edgecolor=edge_colors, edgewidth=1.5, show_edges=True, show_vertices=False)
+scene.add(Point(x, y, z), name="Point load", color="C82F51", pointsize=12)
 
 viewer = Viewer(SceneDocument(scene), config=ViewerConfig(viewport=ViewportConfig(show_grid=False)))
 viewer.set_camera_position((-2.2, -4.0, 2.8), (0, 0.5, 1))

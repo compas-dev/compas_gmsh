@@ -2,8 +2,9 @@
 
 Pass a COMPAS BRep directly to `mesh_volume()`. The wrapper exchanges the
 COMPAS OCC geometry through a temporary `.brep` file and finalizes Gmsh before returning.
-The Viewer displays the original BRep, the detached mesh, and the tetrahedra
-that own the bearing facets.
+Use `result.blocks(3)` to read the tetrahedral connectivity.
+The Viewer displays the original BRep, the detached `VolMesh`, and the cells
+found using its `bearing` face set.
 
 [![Original BRep beside the imported tetrahedral mesh with a bearing patch and its owning cells](../assets/images/viewer/brep_cleanup.png)](../assets/images/viewer/brep_cleanup.png)
 

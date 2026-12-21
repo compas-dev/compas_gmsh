@@ -44,11 +44,11 @@ with MeshingSession("bearing cylinder") as session:
 
 scene = Scene("Feature-based mesh sizing")
 
-x = result.nodes[:, 0]
+x = result.vertices()[:, 0]
 offset = 1.3 * float(x.max() - x.min())
 source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
-scene.add(cylinder, parent=source, name="Unmeshed solid", color="83BDB8", show_edges=True, edge_color="3B7772", edge_width=1.5, u_resolution=64)
-scene.add(footprint, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundary_width=2.5)
+scene.add(cylinder, parent=source, name="Unmeshed solid", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5, uresolution=64)
+scene.add(footprint, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundarywidth=2.5)
 
 volume = result.to_volmesh()
 bearing_faces = list(volume.faces_where(sets="bearing"))
@@ -62,13 +62,13 @@ for face in bearing_faces:
 scene.add(
     volume,
     name="Solid with bearing facets",
-    face_keys=boundary,
-    edge_keys=boundary_edges,
+    facekeys=boundary,
+    edgekeys=boundary_edges,
     show_faces=True,
     show_cells=False,
-    face_color=face_colors,
-    edge_color="627082",
-    edge_width=1,
+    facecolor=face_colors,
+    edgecolor="627082",
+    edgewidth=1,
 )
 
 bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
@@ -78,13 +78,13 @@ scene.add(
     volume,
     name="Cells owning the bearing facets",
     transformation=Translation.from_vector([offset, 0, 0]),
-    cell_keys=owners,
-    edge_keys=owner_edges,
+    cellkeys=owners,
+    edgekeys=owner_edges,
     show_faces=False,
     show_cells=True,
     color="E8AB72",
-    edge_color="65452B",
-    edge_width=1,
+    edgecolor="65452B",
+    edgewidth=1,
 )
 
 Viewer(SceneDocument(scene), config=ViewerConfig(viewport=ViewportConfig(show_grid=False))).show()

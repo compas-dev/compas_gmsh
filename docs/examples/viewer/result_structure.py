@@ -93,7 +93,7 @@ if options.view == "surface":
     transform = Translation.from_vector([spacing, 0, 0])
     scene.add(mesh, name="Triangle block", transformation=transform, show_vertices=False, facecolor=BLUE, edgecolor=EDGE, edgewidth=1.5)
     for row, connectivity in enumerate(triangles.connectivity):
-        x, y, _ = result.nodes[connectivity].mean(axis=0)
+        x, y, _ = result.vertices()[connectivity].mean(axis=0)
         add_label(scene, f"row {row}", spacing + x, y)
     indices = triangles.connectivity[pressure_row].tolist()
     add_label(scene, f"blocks(2) selects block {block_index}", spacing + 0.9, -0.23, color=MUTED)
@@ -167,7 +167,7 @@ else:
         label_x = center + (-0.85 if centroid.x < 0 else 0.85)
         projected = centroid.transformed(rotation)
         transform = Translation.from_vector([label_x - projected.x, -projected.y, -projected.z]) * rotation
-        polygon = Polygon(result.nodes[list(side.nodes)].tolist())
+        polygon = Polygon(result.vertices()[list(side.nodes)].tolist())
         scene.add(
             volume,
             name=f"Owner block {block} row {row}",

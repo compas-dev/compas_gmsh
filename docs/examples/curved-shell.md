@@ -2,8 +2,9 @@
 
 Imprint a point load, a support arc, and a pressure patch onto a cylindrical
 shell before meshing. The view shows the original trimmed surfaces beside the
-mesh. The blue edges follow the support arc, the red node marks the point load,
-and amber faces cover the pressure patch.
+mesh. The Desktop script queries the exported `Mesh` by set name. The blue
+edges follow the support arc, the red node marks the point load, and amber faces
+cover the pressure patch.
 
 [![Trimmed cylindrical shell beside its imprinted quadrilateral mesh](../assets/images/viewer/curved_shell.png)](../assets/images/viewer/curved_shell.png)
 
