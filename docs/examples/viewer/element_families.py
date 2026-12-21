@@ -91,7 +91,7 @@ def mesh_layers(box: Box, family: Literal["hex", "prism", "mixed"]) -> MeshResul
         result = session.mesh_volume(size=0.35, family=family)
 
     if family == "mixed":
-        sides = result.facet_sides("interface")
+        sides = result.face_owners("interface")
         assert len(sides) == 2 * len({side.facet for side in sides})
     return result
 

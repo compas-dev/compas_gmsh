@@ -50,7 +50,7 @@ scene.add(box, parent=source, name="Unmeshed solid", color="83BDB8", show_edges=
 scene.add(footprint, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundary_width=2.5)
 
 volume = result.to_volmesh()
-sides = result.facet_sides("bearing")
+sides = result.face_owners("bearing")
 bearing_faces = {frozenset(side.nodes) for side in sides}
 
 boundary = volume.halffaces_on_boundaries()

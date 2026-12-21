@@ -70,7 +70,7 @@ def mesh_with_bearing_patches(
 
 
 def _verify_bearing_patch(result: MeshResult, name: str, frame: Frame, polygon: PlanarPolygon, tolerance: float) -> None:
-    sides = result.facet_sides(name)
+    sides = result.face_owners(name)
     if len(sides) != len({side.facet for side in sides}):
         raise ValueError(f"Bearing patch {name!r} must lie on the exterior of the solid mesh.")
 

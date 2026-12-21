@@ -35,6 +35,6 @@ with TemporaryDirectory(prefix="compas-gmsh-bearing-") as directory:
 # Results
 # ----------------------------------------------------------------------------
 
-sides = result.facet_sides("bearing")
+sides = result.face_owners("bearing")
 print(len(sides), "outward-oriented bearing facets")
 print(sides[0])

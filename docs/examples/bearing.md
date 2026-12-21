@@ -1,7 +1,7 @@
 # Bearing facets on a STEP solid
 
 Write an analytic box to a temporary STEP file and imprint a bearing footprint
-on its top face. After meshing, `facet_sides("bearing")` identifies each
+on its top face. After meshing, `face_owners("bearing")` identifies each
 outward-oriented facet and its owning tetrahedron. The Viewer highlights the
 footprint facets and displays those cells separately.
 

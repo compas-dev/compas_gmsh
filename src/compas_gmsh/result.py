@@ -125,7 +125,7 @@ class FacetSide:
 
     Examples
     --------
-    Read the indices of one side returned by `MeshResult.facet_sides()`.
+    Read the indices of one side returned by `MeshResult.face_owners()`.
 
     >>> from compas_gmsh import FacetSide
     >>> side = FacetSide(facet=(1, 12), cell=(2, 25), local_face=0, nodes=(7, 8, 9))
@@ -309,7 +309,7 @@ class MeshResult:
         tuple[tuple[int, ...], ...]
             Corner loops indexing `vertices()`. Explicit surface elements take
             precedence when a face also belongs to a cell. Shared cell faces
-            appear once. Use `facet_sides()` for winding relative to owners
+            appear once. Use `face_owners()` for winding relative to owners
             and `blocks(2)` for full surface element connectivity.
 
         """
@@ -349,8 +349,8 @@ class MeshResult:
                 for face in CELL_FACES[element_type]:
                     yield tuple(row[index] for index in face)
 
-    def facet_sides(self, name: str) -> tuple[FacetSide, ...]:
-        """Find the owning cells and outward winding of a named facet set.
+    def face_owners(self, name: str) -> tuple[FacetSide, ...]:
+        """Find the cells that own the faces in a named set.
 
         Parameters
         ----------
@@ -360,8 +360,9 @@ class MeshResult:
         Returns
         -------
         tuple[FacetSide, ...]
-            One side per exterior facet and two opposite sides per interior
-            interface facet.
+            A flat tuple for the whole set. Each exterior face contributes
+            one record, and each interior face contributes two. The nodes
+            in each record are ordered so the normal points out of its cell.
 
         Raises
         ------
@@ -388,7 +389,7 @@ class MeshResult:
         >>> box = Box(1, frame=Frame([0.5, 0.5, 0.5]))
         >>> footprint = Polygon.from_rectangle([0.25, 0.25, 1], 0.5, 0.5)
         >>> result = mesh_volume(box, size=0.4, family="tet", constraints={"bearing": footprint})
-        >>> side = result.facet_sides("bearing")[0]
+        >>> side = result.face_owners("bearing")[0]
         >>> block, row = side.cell
         >>> set(side.nodes) <= set(result.element_blocks[block].connectivity[row])
         True
@@ -444,6 +445,10 @@ class MeshResult:
                     raise RuntimeError(f"Facet {facet} in set {name!r} has inconsistent owner orientations.")
 
         return tuple(side for owners in sides.values() for side in owners)
+
+    def facet_sides(self, name: str) -> tuple[FacetSide, ...]:
+        """Return `face_owners(name)` using the original method name."""
+        return self.face_owners(name)
 
     def to_mesh(self) -> Mesh:
         """Convert a linear triangular or quadrilateral surface to a COMPAS mesh.

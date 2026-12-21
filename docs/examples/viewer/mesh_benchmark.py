@@ -142,7 +142,7 @@ def add_bearing_volume(scene: Scene, result: MeshResult) -> None:
     scene.add(BEARING, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundary_width=2.5)
 
     volume = result.to_volmesh()
-    sides = result.facet_sides("bearing")
+    sides = result.face_owners("bearing")
     bearing_faces = {frozenset(side.nodes) for side in sides}
 
     boundary = volume.halffaces_on_boundaries()

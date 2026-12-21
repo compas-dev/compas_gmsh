@@ -36,7 +36,7 @@ unique coordinates referenced by the selected block, in the order returned by
 can pass them through if it accepts zero-based indices and Gmsh node
 ordering. Translate numbering and local node order where the backend
 requires a different convention. For a solid surface load,
-`result.facet_sides(name)` also provides the owning cells and outward
+`result.face_owners(name)` also provides the owning cells and outward
 node loops directly from the result.
 
 Use `result.edges()` and `result.faces()` for unique corner connectivity,
@@ -139,7 +139,7 @@ for block in result.element_blocks:
 ## Apply a bearing patch to a solid boundary
 
 Pass a mapping of names to planar COMPAS polygons in `constraints`. Each
-polygon must lie on the exterior of the solid. `facet_sides()` gives the
+polygon must lie on the exterior of the solid. `face_owners()` gives the
 element-block and row indices of each facet and its owning tetrahedron. The
 node order gives a normal pointing away from the owning tetrahedron, regardless
 of the polygon's winding.
@@ -150,7 +150,7 @@ from compas_gmsh import mesh_volume
 
 footprint = Polygon.from_rectangle([0.5, 0.5, 1.0], 1.0, 1.0)
 result = mesh_volume("block.step", size=0.35, constraints={"bearing": footprint})
-for side in result.facet_sides("bearing"):
+for side in result.face_owners("bearing"):
     block_index, cell_row = side.cell
     cell = result.element_blocks[block_index].connectivity[cell_row]
     facet_points = result.nodes[list(side.nodes)]

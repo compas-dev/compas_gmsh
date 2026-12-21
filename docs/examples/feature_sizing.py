@@ -34,7 +34,7 @@ with MeshingSession("bearing cylinder") as session:
 # Checks and results
 # ----------------------------------------------------------------------------
 
-print(len(result.facet_sides("bearing")), "bearing facets")
+print(len(result.face_owners("bearing")), "bearing facets")
 assert result.quality is not None
 for measurements in result.quality.blocks:
     block = result.element_blocks[measurements.block_index]

@@ -806,7 +806,7 @@ def mesh_volume(
     constraints
         Named planar polygonal bearing patches on the exterior of the solid
         model. Read the corresponding outward-oriented facets with
-        `result.facet_sides(name)`.
+        `result.face_owners(name)`.
     tolerance
         Absolute length tolerance for bearing patch planarity and mesh
         coverage. Defaults to the COMPAS absolute tolerance.
@@ -836,7 +836,7 @@ def mesh_volume(
     >>> box = Box(1, frame=Frame([0.5, 0.5, 0.5]))
     >>> bearing = Polygon.from_rectangle([0, 0, 1], 1, 1)
     >>> result = mesh_volume(box, size=0.5, family="hex", method="transfinite", constraints={"bearing": bearing})
-    >>> {len(side.nodes) for side in result.facet_sides("bearing")}
+    >>> {len(side.nodes) for side in result.face_owners("bearing")}
     {4}
 
     """

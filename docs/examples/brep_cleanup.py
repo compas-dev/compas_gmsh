@@ -24,4 +24,4 @@ result = mesh_volume(brep, constraints={"bearing": footprint})
 
 (tetrahedra,) = [block for block in result.element_blocks if block.dimension == 3]
 print(len(tetrahedra.connectivity))
-print(len(result.facet_sides("bearing")), "bearing facets")
+print(len(result.face_owners("bearing")), "bearing facets")

@@ -169,7 +169,7 @@ def _trial(case: Case, variant: Variant, dense: bool, threads: int) -> dict[str,
         "invalid": invalid,
     }
     if case == "cylinder":
-        sides = result.facet_sides("bearing")
+        sides = result.face_owners("bearing")
         points = result.nodes[np.asarray([side.nodes for side in sides])]
         edges = np.linalg.norm(points - np.roll(points, -1, axis=1), axis=2)
         area = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1).sum() / 2

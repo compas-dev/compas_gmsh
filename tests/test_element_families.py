@@ -26,7 +26,7 @@ def test_layered_solids_have_conforming_bearing_facets(family: VolumeFamily, vol
     assert result.quality is not None and result.quality.passed
     volume = result.to_volmesh()
     assert volume.number_of_cells() == len(cells.tags)
-    sides = result.facet_sides("bearing")
+    sides = result.face_owners("bearing")
     assert len(sides) == sum(len(rows) for rows in result.sets["bearing"].elements.values()) > 0
     assert {len(side.nodes) for side in sides} == {cap_nodes}
     assert all(set(side.nodes) <= set(volume.cell_vertices(side.cell[1])) for side in sides)
@@ -50,7 +50,7 @@ def test_mixed_family_accepts_native_tetrahedra_and_prisms() -> None:
 
     blocks = [block for block in result.element_blocks if block.dimension == 3]
     assert {block.element_type for block in blocks} == {4, 6}
-    sides = result.facet_sides("boundary")
+    sides = result.face_owners("boundary")
     assert {result.element_blocks[side.cell[0]].element_type for side in sides} == {4, 6}
     assert {len(side.nodes) for side in sides} == {3, 4}
     assert len(sides) == sum(len(rows) for rows in result.sets["boundary"].elements.values())

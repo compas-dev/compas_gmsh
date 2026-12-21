@@ -73,7 +73,8 @@ def test_step_bearing_patch_has_outward_facets_and_tetrahedral_owners(solid_step
     reverse_winding = Polygon(rectangle.points[::-1])
     result = mesh_volume(solid_step, size=0.4, constraints={"bearing": reverse_winding})
 
-    sides = result.facet_sides("bearing")
+    sides = result.face_owners("bearing")
+    assert result.facet_sides("bearing") == sides
     assert sides and len({side.facet for side in sides}) == len(sides)
     assert solid_step.read_bytes() == original
     points = result.nodes[np.asarray([side.nodes for side in sides])]
@@ -102,12 +103,12 @@ def test_bearing_patch_can_drive_local_volume_sizing(solid_step: Path) -> None:
     sizing = MeshSizing(0.5, crease_angle=None, elements_per_circle=0, local_sizes={"bearing": 0.18})
     refined = mesh_volume(solid_step, sizing=sizing, minimum_quality=0.05, constraints={"bearing": footprint})
 
-    assert len(refined.facet_sides("bearing")) > 2 * len(uniform.facet_sides("bearing"))
+    assert len(refined.face_owners("bearing")) > 2 * len(uniform.face_owners("bearing"))
     assert refined.quality is not None and refined.quality.minimum_shape == 0.05
 
 
 @pytest.mark.parametrize("method", [None, "transfinite"])
-def test_imprinted_solids_share_interface_nodes_and_opposite_facet_sides(method: Literal["transfinite"] | None) -> None:
+def test_imprinted_solids_share_interface_nodes_and_opposite_face_owners(method: Literal["transfinite"] | None) -> None:
     with MeshingSession() as session:
         model = session.model
         left = (3, model.occ.add_box(0, 0, 0, 1, 1, 1))
@@ -124,7 +125,7 @@ def test_imprinted_solids_share_interface_nodes_and_opposite_facet_sides(method:
     group = result.sets["interface"]
     assert set(result.sets["left"].nodes) & set(result.sets["right"].nodes) == set(group.nodes)
     assert np.allclose(result.nodes[group.nodes, 0], 1.0)
-    sides = result.facet_sides("interface")
+    sides = result.face_owners("interface")
     assert sides and len(sides) == 2 * sum(len(rows) for rows in group.elements.values())
     assert {len(side.nodes) for side in sides} == {4 if method else 3}
     for left_side, right_side in zip(sides[::2], sides[1::2], strict=True):
@@ -142,7 +143,7 @@ def test_transfinite_step_box_with_a_named_bearing_face(solid_step: Path) -> Non
     (cells,) = [block for block in result.element_blocks if block.dimension == 3]
     assert cells.connectivity.shape[1] == 8
     assert result.quality is not None and result.quality.passed
-    sides = result.facet_sides("bearing")
+    sides = result.face_owners("bearing")
     assert sides and {len(side.nodes) for side in sides} == {4}
     points = result.nodes[np.asarray([side.nodes for side in sides])]
     assert np.allclose(points[..., 2], 1)
