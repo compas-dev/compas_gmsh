@@ -2,6 +2,8 @@
 
 from compas.geometry import Point
 from compas.geometry import Polygon
+from compas_gmsh import FacetOwner
+from compas_gmsh import FacetSide
 from compas_gmsh import MeshingSession
 from compas_gmsh import MeshSizing
 from compas_gmsh import mesh_surface
@@ -20,4 +22,7 @@ with MeshingSession("installed-wheel") as session:
     volume = session.mesh_volume(size=0.5)
 
 assert any(block.dimension == 3 and block.connectivity.shape[1] == 4 for block in volume.element_blocks)
-assert volume.facet_sides("bearing")
+owners = volume.face_owners("bearing")
+assert owners and isinstance(owners[0], FacetOwner)
+assert FacetSide is FacetOwner
+assert volume.facet_sides("bearing") == owners

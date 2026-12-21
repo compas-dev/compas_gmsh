@@ -59,11 +59,11 @@ for face in volume.faces_where(sets="interface"):
 ```
 
 `result.face_owners("interface")` returns two
-[`FacetSide`](api/result.md#compas_gmsh.FacetSide) records for this interface
-element. The separated view shows how `side.nodes` winds in opposite
+[`FacetOwner`](api/result.md#compas_gmsh.FacetOwner) records for this interface
+element. The separated view shows how `owner.nodes` winds in opposite
 directions for the two cells, so each arrow points out of its own cell.
-`side.facet` and `side.cell` are both `(block_index, row_index)` references
-in the result. `side.local_face` gives the face slot within the owning cell.
+`owner.facet` and `owner.cell` are both `(block_index, row_index)` references
+in the result. `owner.local_face` gives the face slot within the owning cell.
 An exterior face has one owner record.
 
 ## Choose an accessor

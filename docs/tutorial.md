@@ -142,7 +142,7 @@ for block in result.blocks(3):
 
 Pass a mapping of names to planar COMPAS polygons in `constraints`. Each
 polygon must lie on the exterior of the solid. `face_owners()` returns a tuple
-of `FacetSide` records. Each record identifies the face element and its owning
+of `FacetOwner` records. Each record identifies the face element and its owning
 volume element by block index and row index. Its node loop winds outward
 from the owning cell, regardless of the polygon's winding.
 

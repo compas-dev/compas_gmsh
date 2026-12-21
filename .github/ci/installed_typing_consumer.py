@@ -15,6 +15,7 @@ from compas.geometry import Point
 from compas.geometry import Polygon
 from compas_gmsh import ElementBlock
 from compas_gmsh import ElementQuality
+from compas_gmsh import FacetOwner
 from compas_gmsh import FacetSide
 from compas_gmsh import MeshResult
 from compas_gmsh import MeshSet
@@ -36,5 +37,6 @@ def consume(plate: Polygon, step: Path) -> None:
     assert_type(volume.element_blocks[0].connectivity, npt.NDArray[np.intp])
     assert_type(volume.sets, Mapping[str, MeshSet])
     assert_type(volume.sets["load"].elements, Mapping[int, npt.NDArray[np.intp]])
+    assert_type(volume.face_owners("bearing"), tuple[FacetOwner, ...])
     assert_type(volume.facet_sides("bearing"), tuple[FacetSide, ...])
     assert_type(volume.to_volmesh(), VolMesh)
