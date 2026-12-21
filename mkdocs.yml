@@ -132,6 +132,8 @@ nav:
   - Introduction: index.md
   - Installation: installation.md
   - Tutorial: tutorial.md
+  - Result structure: api/result-structure.md
+  - Mesh benchmarks: benchmarks.md
   - Examples:
       - Overview: examples/index.md
       - Element families: examples/element-families.md
@@ -142,10 +144,8 @@ nav:
       - Bearing facets on a STEP solid: examples/bearing.md
       - Feature-based mesh sizing: examples/feature-sizing.md
       - BRep import and cleanup: examples/brep-cleanup.md
-      - Mesh benchmarks: benchmarks.md
   - API:
       - Meshing: api/meshing.md
-      - Result structure: api/result-structure.md
       - Mesh result: api/result.md
   - Other:
       - License: license.md
