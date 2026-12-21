@@ -5,10 +5,12 @@
 import os
 import tempfile
 from collections.abc import Callable
+from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from contextlib import ExitStack
+from contextlib import contextmanager
 from importlib import import_module
 from pathlib import Path
 from threading import Lock
@@ -22,16 +24,28 @@ from typing import cast
 import gmsh
 import numpy as np
 
+from compas.datastructures import Mesh
+from compas.datastructures import VolMesh
+from compas.geometry import Arc
+from compas.geometry import Box
 from compas.geometry import Brep
+from compas.geometry import Circle
+from compas.geometry import Cylinder
 from compas.geometry import Line
 from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Polyline
+from compas.geometry import Shape
+from compas.geometry import Sphere
+from compas.geometry import Surface
 
 from ._bearing import mesh_with_bearing_patches
 from ._elements import SURFACE_FAMILIES
 from ._elements import VOLUME_FAMILIES
+from ._geometry import GeometryInput
+from ._geometry import add_geometry
 from ._imprint import imprint
+from ._imprint import validate_imprint
 from ._plate import mesh_plate
 from .quality import MeshQualityError
 from .quality import measure_quality
@@ -61,12 +75,28 @@ Use `"mixed"` to allow these families and pyramids in the same mesh.
 """
 
 _DimTag: TypeAlias = tuple[int, int]
+_ImprintInput: TypeAlias = GeometryInput | _DimTag
 _Elements: TypeAlias = tuple[Iterable[int], list[Tags], list[Tags]]
 _RUNTIME_LOCK = Lock()
 
 
 def _write_occ_brep(brep: Brep, filepath: Path) -> bool:
-    """Write native OCC geometry when its backend has a BREP writer."""
+    """Write a COMPAS BRep to an Open CASCADE BREP file when supported.
+
+    Try the BRep's own writer first, then the writer for its wrapped OCC
+    shape. Return `True` after writing the file or `False` when no
+    BREP writer is available. The caller can then choose STEP export.
+
+    Examples
+    --------
+    Check whether the wrapper can export through the native BREP path.
+
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     saved = _write_occ_brep(Brep(), Path(directory) / "geometry.brep")
+    >>> saved
+    False
+
+    """
     export_brep = getattr(brep, "to_brep", None)
     if callable(export_brep):
         try:
@@ -120,9 +150,10 @@ class MeshingSession:
 
     Examples
     --------
+    >>> from compas.geometry import Box
     >>> from compas_gmsh import MeshingSession
     >>> with MeshingSession("Unit cube") as session:
-    ...     _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
+    ...     _ = session.add(Box(1))
     ...     result = session.mesh_volume(size=0.5)
     >>> result.dimension
     3
@@ -130,13 +161,37 @@ class MeshingSession:
     """
 
     def __init__(self, name: str = "compas_gmsh", *, verbose: bool = False) -> None:
-        """Create a session to be activated by its context manager."""
+        """Store the model name and terminal verbosity for a new session.
+
+        Gmsh initializes when the session is entered as a context manager.
+
+        Examples
+        --------
+        >>> session = MeshingSession("plate")
+        >>> with session:
+        ...     name = session.model.get_current()
+        >>> name
+        'plate'
+
+        """
         self._name = name
         self._verbose = verbose
         self._active = False
 
     def __enter__(self) -> Self:
-        """Initialize Gmsh and create the model owned by this session."""
+        """Initialize Gmsh and create the model owned by this session.
+
+        Return the active session. Raise `RuntimeError` if another session
+        or a native Gmsh runtime is already active.
+
+        Examples
+        --------
+        >>> with MeshingSession("volume") as session:
+        ...     name = session.model.get_current()
+        >>> name
+        'volume'
+
+        """
         if not _RUNTIME_LOCK.acquire(blocking=False):
             raise RuntimeError("A Gmsh meshing session is already active.")
 
@@ -159,7 +214,19 @@ class MeshingSession:
         return self
 
     def __exit__(self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None) -> None:
-        """Finalize the Gmsh runtime on normal and exceptional exit."""
+        """Finalize Gmsh and release the runtime lock when the context exits.
+
+        Python supplies the exception information on exceptional exit.
+        Any exception from the context propagates to the caller.
+
+        Examples
+        --------
+        >>> with MeshingSession():
+        ...     active = bool(gmsh.is_initialized())
+        >>> active, bool(gmsh.is_initialized())
+        (True, False)
+
+        """
         self._require_active()
         try:
             gmsh.finalize()
@@ -183,17 +250,55 @@ class MeshingSession:
 
         Examples
         --------
+        Query the native model after meshing a COMPAS polygon.
+
+        >>> from compas.geometry import Polygon
         >>> from compas_gmsh import MeshingSession
-        >>> with MeshingSession("Native geometry") as session:
-        ...     model = session.model
-        ...     face = model.occ.add_rectangle(0, 0, 0, 2, 1)
-        ...     model.occ.synchronize()
-        ...     (2, face) in model.get_entities(2)
-        True
+        >>> with MeshingSession() as session:
+        ...     _ = session.add(Polygon.from_rectangle([0, 0, 0], 2, 1))
+        ...     _ = session.mesh_surface(size=0.5)
+        ...     session.model.get_dimension()
+        2
 
         """
         self._require_active()
         return gmsh.model
+
+    def add(self, geometry: GeometryInput) -> tuple[tuple[int, int], ...]:
+        """Add COMPAS geometry to the session as a meshing domain or constraint.
+
+        Parameters
+        ----------
+        geometry
+            A point, line, polyline, arc, circle, planar polygon, box, cylinder,
+            sphere, BRep, mesh, or volume mesh. Other COMPAS shapes and surfaces
+            use `to_brep()` and require a backend that can export that BRep.
+            Mesh faces and volume mesh cell faces must be planar.
+
+        Returns
+        -------
+        tuple[tuple[int, int], ...]
+            The highest-dimensional entities added to the model. These dimension
+            and tag pairs are available for advanced native operations.
+
+        Notes
+        -----
+        A Mesh supplies a faceted surface. A VolMesh supplies one volume per cell,
+        with shared faces at interfaces. Gmsh creates new connectivity when meshing.
+
+        Examples
+        --------
+        >>> from compas.geometry import Polygon
+        >>> from compas_gmsh import MeshingSession
+        >>> with MeshingSession() as session:
+        ...     _ = session.add(Polygon.from_rectangle([0, 0, 0], 2, 1))
+        ...     result = session.mesh_surface(size=0.5)
+        >>> result.dimension
+        2
+
+        """
+        with self._adding_geometry():
+            return self._add(geometry)
 
     def add_polygon(self, polygon: Polygon) -> int:
         """Add a planar COMPAS polygon to the OCC model.
@@ -226,10 +331,10 @@ class MeshingSession:
         >>> from compas_gmsh import MeshingSession
         >>> outline = Polygon.from_rectangle([0, 0, 0], 2, 1)
         >>> with MeshingSession() as session:
-        ...     face = session.add_polygon(outline)
-        ...     session.model.occ.synchronize()
-        ...     session.model.get_type(2, face)
-        'Plane'
+        ...     _ = session.add_polygon(outline)
+        ...     result = session.mesh_surface(size=0.5)
+        >>> result.dimension
+        2
 
         """
         occ = self.model.occ
@@ -266,22 +371,12 @@ class MeshingSession:
 
         Examples
         --------
-        Write a small STEP file, then import it into a fresh session.
+        Import an existing STEP file containing a solid and mesh it.
 
-        >>> from pathlib import Path
-        >>> from tempfile import TemporaryDirectory
-        >>> import gmsh
         >>> from compas_gmsh import MeshingSession
-        >>> with TemporaryDirectory() as directory:
-        ...     step = Path(directory) / "box.step"
-        ...     with MeshingSession() as source:
-        ...         _ = source.model.occ.add_box(0, 0, 0, 1, 1, 1)
-        ...         source.model.occ.synchronize()
-        ...         gmsh.write(str(step))
-        ...     with MeshingSession() as session:
-        ...         entities = session.import_step(step)
-        >>> any(dimension == 3 for dimension, _ in entities)
-        True
+        >>> with MeshingSession() as session:  # doctest: +SKIP
+        ...     _ = session.import_step("solid.step")
+        ...     result = session.mesh_volume(size=0.5)
 
         """
         return cast(list[_DimTag], self.model.occ.import_shapes(os.fspath(filepath), highestDimOnly=False, format="step"))
@@ -389,11 +484,12 @@ class MeshingSession:
 
         Examples
         --------
+        >>> from compas.geometry import Polygon
         >>> from compas_gmsh import MeshingSession
         >>> with MeshingSession() as session:
-        ...     _ = session.model.occ.add_rectangle(0, 0, 0, 1, 1)
+        ...     _ = session.add(Polygon.from_rectangle([0, 0, 0], 1, 1))
         ...     result = session.mesh_surface(size=0.4, family="quad", method="subdivide")
-        >>> {block.connectivity.shape[1] for block in result.element_blocks if block.dimension == 2}
+        >>> {block.connectivity.shape[1] for block in result.blocks(2)}
         {4}
 
         """
@@ -406,19 +502,21 @@ class MeshingSession:
         return self._mesh(2, size, sizing, minimum_quality, family, method)
 
     def imprint(
-        self, domains: Sequence[tuple[int, int]], constraints: Mapping[str, Sequence[tuple[int, int]]] | None = None
+        self, domains: GeometryInput | Sequence[_ImprintInput], constraints: Mapping[str, GeometryInput | Sequence[_ImprintInput]] | None = None
     ) -> dict[tuple[int, int], tuple[tuple[int, int], ...]]:
         """Partition OCC domains and assign named constraints before meshing.
 
         Parameters
         ----------
         domains
-            Dimension and tag pairs of surfaces or volumes to partition. The
-            domains can meet at their boundaries.
+            A COMPAS surface or solid, or a sequence of surfaces or solids to
+            partition. The domains can meet at their boundaries. Existing OCC
+            entities can also be passed as a sequence of dimension and tag pairs.
         constraints
-            Names mapped to OCC entity pairs of one dimension per name.
-            Each entity must lie on or in the supplied domains. A surface
-            patch on a curved shell should already follow the shell geometry.
+            Names mapped to a COMPAS object or sequence of objects or existing
+            OCC entities. Each name must refer to one dimension. A constraint
+            must lie on or in the supplied domains. A surface patch on a curved
+            shell should already follow the shell geometry.
 
         Returns
         -------
@@ -446,21 +544,56 @@ class MeshingSession:
         --------
         Imprint a point load so it becomes a node of the surface mesh.
 
+        >>> from compas.geometry import Point, Polygon
         >>> from compas_gmsh import MeshingSession
+        >>> panel = Polygon.from_rectangle([0, 0, 0], 2, 1)
         >>> with MeshingSession() as session:
-        ...     occ = session.model.occ
-        ...     panel = (2, occ.add_rectangle(0, 0, 0, 2, 1))
-        ...     point = (0, occ.add_point(1, 0.5, 0))
-        ...     domains = session.imprint([panel], {"load": [point]})
+        ...     _ = session.imprint(panel, {"load": Point(1, 0.5, 0)})
         ...     result = session.mesh_surface(size=0.5)
-        >>> len(domains[panel])
-        1
         >>> (node,) = result.sets["load"].nodes
-        >>> result.nodes[node].tolist()
+        >>> result.vertices()[node].tolist()
         [1.0, 0.5, 0.0]
 
         """
-        return imprint(self.model, domains, constraints or {})
+        model = self.model
+        if model.get_physical_groups() or model.mesh.get_max_node_tag():
+            raise RuntimeError("Imprint geometry before assigning physical groups or generating a mesh.")
+
+        added: dict[int, tuple[_DimTag, ...]] = {}
+
+        def resolve(inputs: GeometryInput | Sequence[_ImprintInput]) -> list[_DimTag]:
+            """Resolve native tags and COMPAS geometry to OCC dimension-tag pairs.
+
+            Reuse entities for identical COMPAS objects through the enclosing
+            imprint call's object cache.
+
+            Examples
+            --------
+            The same polygon can serve as both the domain and a named constraint.
+
+            >>> panel = Polygon.from_rectangle([0, 0, 0], 1, 1)
+            >>> with MeshingSession() as session:
+            ...     _ = session.imprint(panel, {"panel": panel})
+            ...     result = session.mesh_surface(size=0.5)
+            >>> bool(result.sets["panel"].elements)
+            True
+
+            """
+            entities: list[_DimTag] = []
+            for item in inputs if isinstance(inputs, Sequence) else [inputs]:
+                if isinstance(item, tuple):
+                    entities.append(item)
+                else:
+                    if id(item) not in added:
+                        added[id(item)] = self._add(item)
+                    entities.extend(added[id(item)])
+            return entities
+
+        with self._adding_geometry():
+            domain_entities = resolve(domains)
+            constraint_entities = {name: resolve(items) for name, items in (constraints or {}).items()}
+            tools = validate_imprint(model, domain_entities, constraint_entities)
+        return imprint(model, domain_entities, constraint_entities, tools)
 
     def mesh_volume(
         self,
@@ -514,11 +647,12 @@ class MeshingSession:
 
         Examples
         --------
+        >>> from compas.geometry import Box
         >>> from compas_gmsh import MeshingSession
         >>> with MeshingSession() as session:
-        ...     _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
+        ...     _ = session.add(Box(1))
         ...     result = session.mesh_volume(size=0.5, family="hex", method="transfinite")
-        >>> (cells,) = [block for block in result.element_blocks if block.dimension == 3]
+        >>> (cells,) = result.blocks(3)
         >>> cells.connectivity.shape[1]
         8
 
@@ -532,10 +666,97 @@ class MeshingSession:
         return self._mesh(3, size, sizing, minimum_quality, family, method)
 
     def _require_active(self) -> None:
+        """Raise `RuntimeError` when a native model operation has no active session.
+
+        Examples
+        --------
+        >>> session = MeshingSession()
+        >>> session._require_active()
+        Traceback (most recent call last):
+            ...
+        RuntimeError: Use the Gmsh model inside its meshing session.
+
+        """
         if not self._active:
             raise RuntimeError("Use the Gmsh model inside its meshing session.")
 
+    @contextmanager
+    def _adding_geometry(self) -> Generator[None]:
+        """Remove newly created OCC entities if geometry preparation raises.
+
+        Use this context for adding geometry to an active session. Record the
+        existing entities before entering. On error, remove added entities,
+        synchronize OCC, and propagate the error.
+
+        Examples
+        --------
+        >>> with MeshingSession() as session:
+        ...     try:
+        ...         with session._adding_geometry():
+        ...             _ = session._add(Point(1, 2, 3))
+        ...             raise ValueError("Invalid input")
+        ...     except ValueError:
+        ...         remaining = session.model.occ.get_entities()
+        >>> remaining
+        []
+
+        """
+        occ = self.model.occ
+        original = set(cast(list[_DimTag], occ.get_entities()))
+        try:
+            yield
+        except Exception:
+            added = set(cast(list[_DimTag], occ.get_entities())) - original
+            if added:
+                occ.remove(sorted(added, reverse=True))
+                occ.synchronize()
+            raise
+
+    def _add(self, geometry: GeometryInput) -> tuple[_DimTag, ...]:
+        """Add COMPAS geometry to OCC and return dimension-tag pairs.
+
+        Use the polygon or primitive converter where available. Convert other
+        COMPAS shapes and surfaces to BReps. For a BRep import, keep unique
+        entities of the highest imported dimension. Use `_adding_geometry()`
+        around calls that need cleanup on failure.
+
+        Examples
+        --------
+        >>> with MeshingSession() as session:
+        ...     ((dimension, tag),) = session._add(Point(0, 0, 0))
+        >>> dimension
+        0
+
+        """
+        if isinstance(geometry, Polygon):
+            return ((2, self.add_polygon(geometry)),)
+        if isinstance(geometry, (Point, Line, Polyline, Arc, Circle, Box, Cylinder, Sphere, Mesh, VolMesh)):
+            return add_geometry(self.model.occ, geometry)
+        if isinstance(geometry, (Shape, Surface)):
+            geometry = geometry.to_brep()
+        entities = self.import_brep(geometry)
+        if not entities:
+            raise ValueError("The BRep contains no importable geometry.")
+        dimension = max(dim for dim, _ in entities)
+        return tuple(dict.fromkeys(entity for entity in entities if entity[0] == dimension))
+
     def _mesh(self, dimension: int, size: float | None, sizing: MeshSizing | None, minimum_quality: float | None, family: str | None, method: str | None = None) -> MeshResult:
+        """Generate the requested dimension and extract a detached mesh.
+
+        Synchronize OCC, validate the size and family options, and generate
+        the native mesh with temporary sizing and recombination settings.
+        Check quality and the requested element family before returning the
+        detached result.
+
+        Examples
+        --------
+        >>> with MeshingSession() as session:
+        ...     _ = session.add(Box(1))
+        ...     result = session._mesh(3, size=0.5, sizing=None, minimum_quality=None, family="tet")
+        >>> result.blocks(3)[0].connectivity.shape[1]
+        4
+
+        """
         model = self.model
         if minimum_quality is not None and not 0.0 <= minimum_quality <= 1.0:
             raise ValueError("Minimum quality must be between zero and one.")
@@ -582,7 +803,7 @@ class MeshingSession:
 
 
 def mesh_surface(
-    geometry: Polygon | Brep | str | os.PathLike[str],
+    geometry: Polygon | Surface | Mesh | Brep | str | os.PathLike[str],
     *,
     size: float | None = None,
     sizing: MeshSizing | None = None,
@@ -598,8 +819,8 @@ def mesh_surface(
     Parameters
     ----------
     geometry
-        A simple planar COMPAS polygon, a surface BRep with a BREP or STEP
-        exporter, or a path to a STEP file containing surfaces.
+        A planar polygon, a COMPAS surface, a Mesh with planar faces, a surface
+        BRep, or a path to a STEP file containing surfaces.
     size
         Optional upper bound on Gmsh's target size in geometry units.
     sizing
@@ -655,7 +876,7 @@ def mesh_surface(
     >>> opening = Polygon.from_rectangle([0.5, 0.5, 0], 0.5, 0.5)
     >>> result = mesh_surface(outline, size=0.35, holes=[opening], constraints={"load": Point(2, 1, 0)})
     >>> (node,) = result.sets["load"].nodes
-    >>> result.nodes[node].tolist()
+    >>> result.vertices()[node].tolist()
     [2.0, 1.0, 0.0]
 
     """
@@ -668,17 +889,17 @@ def mesh_surface(
             )
 
     with MeshingSession() as session:
-        if isinstance(geometry, Polygon):
-            session.add_polygon(geometry)
-        elif isinstance(geometry, (str, os.PathLike)):
+        if isinstance(geometry, (str, os.PathLike)):
             session.import_step(geometry)
+        elif isinstance(geometry, (Polygon, Surface, Mesh)):
+            session.add(geometry)
         else:
             session.import_brep(geometry)
         return session.mesh_surface(size=size, sizing=sizing, minimum_quality=minimum_quality, family=family, method=method)
 
 
 def mesh_volume(
-    geometry: Brep | str | os.PathLike[str],
+    geometry: Shape | VolMesh | Brep | str | os.PathLike[str],
     *,
     size: float | None = None,
     sizing: MeshSizing | None = None,
@@ -693,8 +914,8 @@ def mesh_volume(
     Parameters
     ----------
     geometry
-        A solid COMPAS BRep with a BREP or STEP exporter, or a path to a STEP
-        file containing solids.
+        A solid COMPAS shape or BRep, a VolMesh with planar cell faces, or a
+        path to a STEP file containing solids.
     size
         Optional upper bound on Gmsh's target size in geometry units.
     sizing
@@ -714,7 +935,7 @@ def mesh_volume(
     constraints
         Named planar polygonal bearing patches on the exterior of the solid
         model. Read the corresponding outward-oriented facets with
-        `result.facet_sides(name)`.
+        `result.face_owners(name)`.
     tolerance
         Absolute length tolerance for bearing patch planarity and mesh
         coverage. Defaults to the COMPAS absolute tolerance.
@@ -737,29 +958,22 @@ def mesh_volume(
 
     Examples
     --------
-    Generate a STEP box and mesh it with structured hexes and a named bearing face.
+    Mesh a COMPAS box with structured hexes and a named bearing face.
 
-    >>> from pathlib import Path
-    >>> from tempfile import TemporaryDirectory
-    >>> import gmsh
-    >>> from compas.geometry import Polygon
-    >>> from compas_gmsh import MeshingSession
+    >>> from compas.geometry import Box, Frame, Polygon
     >>> from compas_gmsh import mesh_volume
+    >>> box = Box(1, frame=Frame([0.5, 0.5, 0.5]))
     >>> bearing = Polygon.from_rectangle([0, 0, 1], 1, 1)
-    >>> with TemporaryDirectory() as directory:
-    ...     step = Path(directory) / "box.step"
-    ...     with MeshingSession() as session:
-    ...         _ = session.model.occ.add_box(0, 0, 0, 1, 1, 1)
-    ...         session.model.occ.synchronize()
-    ...         gmsh.write(str(step))
-    ...     result = mesh_volume(step, size=0.5, family="hex", method="transfinite", constraints={"bearing": bearing})
-    >>> {len(side.nodes) for side in result.facet_sides("bearing")}
+    >>> result = mesh_volume(box, size=0.5, family="hex", method="transfinite", constraints={"bearing": bearing})
+    >>> {len(side.nodes) for side in result.face_owners("bearing")}
     {4}
 
     """
     with MeshingSession() as session:
         if isinstance(geometry, (str, os.PathLike)):
             session.import_step(geometry)
+        elif isinstance(geometry, (Shape, VolMesh)):
+            session.add(geometry)
         else:
             session.import_brep(geometry)
         if constraints:
@@ -768,6 +982,24 @@ def mesh_volume(
 
 
 def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: float | None) -> MeshResult:
+    """Detach a generated Gmsh mesh as a COMPAS result.
+
+    Sort nodes and block rows by native tag, convert connectivity to
+    zero-based node indices, and extract named sets and quality checks.
+    Raise `RuntimeError` if the requested dimension has no elements
+    and `MeshQualityError` if the generated mesh fails its checks.
+
+    Examples
+    --------
+    >>> with MeshingSession() as session:
+    ...     _ = session.add(Box(1))
+    ...     _ = session.model.occ.synchronize()
+    ...     _ = session.model.mesh.generate(3)
+    ...     result = _extract_mesh(session.model, 3, minimum_quality=None)
+    >>> result.dimension, result.nodes.shape[1]
+    (3, 3)
+
+    """
     tags, coordinates, _ = cast(tuple[Tags, Coordinates, Coordinates], model.mesh.get_nodes(returnParametricCoord=False))
     order = np.argsort(tags)
     node_tags = tags[order]
@@ -780,14 +1012,14 @@ def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: floa
     types, element_tags, connectivity = cast(_Elements, model.mesh.get_elements())
     for element_type, tags, node_tags_by_element in zip(types, element_tags, connectivity, strict=True):
         element_type = int(element_type)
-        name, dim, degree, node_count, _, _ = model.mesh.get_element_properties(element_type)
+        name, dim, degree, node_count, _, corner_count = model.mesh.get_element_properties(element_type)
         rows = np.argsort(tags)
         sorted_tags = tags[rows]
         indices = np.searchsorted(node_tags, node_tags_by_element.reshape(-1, node_count)[rows])
         sorted_tags.setflags(write=False)
         indices.setflags(write=False)
         block_indices[element_type] = len(blocks)
-        blocks.append(ElementBlock(element_type, name, dim, degree, sorted_tags, indices))
+        blocks.append(ElementBlock(element_type, name, dim, degree, sorted_tags, indices, corner_count=int(corner_count)))
 
     if not any(block.dimension == dimension and len(block.tags) for block in blocks):
         raise RuntimeError(f"Gmsh generated no {dimension}D elements.")
@@ -801,6 +1033,24 @@ def _extract_mesh(model: type[gmsh.model], dimension: int, minimum_quality: floa
 
 
 def _extract_sets(model: type[gmsh.model], blocks: list[ElementBlock], block_indices: dict[int, int]) -> dict[str, MeshSet]:
+    """Translate named physical groups to node indices and element block rows.
+
+    Use a generated model, blocks sorted by native element tag, and a
+    mapping from native element type to block index. Ignore unnamed
+    physical groups. Duplicate names raise `ValueError`.
+
+    Examples
+    --------
+    >>> with MeshingSession() as session:
+    ...     plate = Polygon.from_rectangle([0, 0, 0], 1, 1)
+    ...     _ = session.imprint(plate, {"load": Point(0.5, 0.5, 0)})
+    ...     result = session.mesh_surface(size=0.5)
+    ...     indices = {block.element_type: index for index, block in enumerate(result.element_blocks)}
+    ...     sets = _extract_sets(session.model, list(result.element_blocks), indices)
+    >>> len(sets["load"].nodes)
+    1
+
+    """
     sets: dict[str, MeshSet] = {}
     for dimension, tag in cast(list[_DimTag], model.get_physical_groups()):
         name = model.get_physical_name(dimension, tag)

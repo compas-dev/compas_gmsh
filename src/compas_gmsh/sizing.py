@@ -95,7 +95,21 @@ class MeshSizing:
     transition_distance: float | None = None
 
     def __post_init__(self) -> None:
-        """Validate the targets and snapshot the named size mapping."""
+        """Validate the sizing settings and snapshot the named targets.
+
+        Called by the dataclass constructor. Require a positive finite
+        background size, valid feature thresholds, and local targets within
+        the permitted size range. Store a read-only copy of the input mapping.
+
+        Examples
+        --------
+        >>> targets = {"load": 0.1}
+        >>> sizing = MeshSizing(background_size=0.5, local_sizes=targets)
+        >>> targets["load"] = 0.2
+        >>> sizing.local_sizes["load"]
+        0.1
+
+        """
         if not isfinite(self.background_size) or self.background_size <= 0.0:
             raise ValueError("Background size must be a positive finite length.")
         if not isfinite(self.minimum_size) or not 0.0 <= self.minimum_size <= self.background_size:
@@ -114,13 +128,45 @@ class MeshSizing:
         object.__setattr__(self, "local_sizes", MappingProxyType(local_sizes))
 
     def _validate_target(self, size: float, label: str) -> None:
+        """Check that a local size is positive, finite, and within the size bounds.
+
+        Use the supplied label to identify the invalid setting in `ValueError`.
+
+        Examples
+        --------
+        >>> sizing = MeshSizing(background_size=0.5, minimum_size=0.1)
+        >>> sizing._validate_target(0.2, "Support size")
+        >>> sizing._validate_target(0.05, "Support size")
+        Traceback (most recent call last):
+            ...
+        ValueError: Support size must be positive and between the minimum and background sizes.
+
+        """
         if not isfinite(size) or size <= 0.0 or not self.minimum_size <= size <= self.background_size:
             raise ValueError(f"{label} must be positive and between the minimum and background sizes.")
 
 
 @contextmanager
 def mesh_sizing(model: type[gmsh.model], dimension: int, size: float | None, sizing: MeshSizing | None) -> Generator[None, None, None]:
-    """Apply sizing for a single mesh generation and restore the native settings."""
+    """Apply temporary Gmsh sizing settings around mesh generation.
+
+    Use an active, synchronized model. Supply a size cap, feature-based
+    settings, or neither. Local refinement may add temporary background
+    fields. The context restores the options and removes its fields
+    when it exits, including after an exception.
+
+    Examples
+    --------
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     before = gmsh.option.get_number("Mesh.MeshSizeMax")
+    ...     with mesh_sizing(session.model, 2, size=0.25, sizing=None):
+    ...         cap = gmsh.option.get_number("Mesh.MeshSizeMax")
+    ...     restored = gmsh.option.get_number("Mesh.MeshSizeMax") == before
+    >>> cap, restored
+    (0.25, True)
+
+    """
     options: dict[str, float] = {}
     regions: list[tuple[int, list[int], float]] = []
     if size is not None:
@@ -164,6 +210,25 @@ def mesh_sizing(model: type[gmsh.model], dimension: int, size: float | None, siz
 
 
 def _refinement_regions(model: type[gmsh.model], sizing: MeshSizing) -> list[tuple[int, list[int], float]]:
+    """Resolve named physical groups and detected creases to local size targets.
+
+    Return triples containing the entity dimension, native tags, and target
+    size. Use a synchronized model. Any configured group must exist and
+    its physical name must be unique across dimensions.
+
+    Examples
+    --------
+    >>> from compas.geometry import Point, Polygon
+    >>> from compas_gmsh import MeshingSession
+    >>> sizing = MeshSizing(background_size=0.5, local_sizes={"load": 0.1}, crease_angle=None)
+    >>> with MeshingSession() as session:
+    ...     plate = Polygon.from_rectangle([0, 0, 0], 1, 1)
+    ...     _ = session.imprint(plate, {"load": Point(0.5, 0.5, 0)})
+    ...     ((dimension, tags, size),) = _refinement_regions(session.model, sizing)
+    >>> dimension, len(tags), size
+    (0, 1, 0.1)
+
+    """
     regions: list[tuple[int, list[int], float]] = []
     names: dict[str, tuple[int, int]] = {}
     if sizing.local_sizes:
@@ -189,6 +254,24 @@ def _refinement_regions(model: type[gmsh.model], sizing: MeshSizing) -> list[tup
 
 
 def _crease_curves(model: type[gmsh.model], angle: float) -> list[int]:
+    """Find CAD curves shared by faces whose normal angle exceeds a threshold.
+
+    The angle is given in degrees. Sample three interior curve parameters
+    and account for the orientation of the face loops. Ignore discrete
+    faces and return each detected native curve tag once.
+
+    Examples
+    --------
+    >>> from compas.geometry import Box
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     _ = session.add(Box(1))
+    ...     _ = session.model.occ.synchronize()
+    ...     creases = _crease_curves(session.model, angle=45)
+    >>> len(creases)
+    12
+
+    """
     faces_by_curve: dict[int, dict[int, int]] = defaultdict(dict)
     for _, face in cast(_DimTags, model.get_entities(2)):
         if model.get_type(2, face).startswith("Discrete"):
@@ -219,6 +302,26 @@ def _crease_curves(model: type[gmsh.model], angle: float) -> list[int]:
 
 
 def _region_fields(model: type[gmsh.model], region: tuple[int, list[int], float], sizing: MeshSizing, restore: ExitStack) -> list[int]:
+    """Build size fields for one local refinement region.
+
+    The region supplies a dimension, entity tags, and target size. A
+    constant field sets the size on the entities. A threshold field
+    transitions to the background size with distance, measured from the
+    boundary for volumes. Return the field tags to combine and register
+    all fields for removal on the supplied exit stack.
+
+    Examples
+    --------
+    >>> from compas.geometry import Point
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session, ExitStack() as restore:
+    ...     ((dimension, point),) = session.add(Point(0, 0, 0))
+    ...     _ = session.model.occ.synchronize()
+    ...     tags = _region_fields(session.model, (dimension, [point], 0.1), MeshSizing(0.5), restore)
+    >>> len(tags)
+    2
+
+    """
     dimension, entities, size = region
     fields = model.mesh.field
     constant = _add_field(fields, "Constant", restore)
@@ -245,6 +348,23 @@ def _region_fields(model: type[gmsh.model], region: tuple[int, list[int], float]
 
 
 def _add_field(fields: type[gmsh.model.mesh.field], kind: str, restore: ExitStack) -> int:
+    """Add a native mesh field and schedule its removal on an exit stack.
+
+    Return the field tag for use with Gmsh's field option setters.
+
+    Examples
+    --------
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     fields = session.model.mesh.field
+    ...     with ExitStack() as restore:
+    ...         tag = _add_field(fields, "Constant", restore)
+    ...         present = tag in fields.list()
+    ...     removed = tag not in fields.list()
+    >>> present, removed
+    (True, True)
+
+    """
     tag = cast(int, fields.add(kind))
     restore.callback(cast(Callable[[int], None], fields.remove), tag)
     return tag

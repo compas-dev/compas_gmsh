@@ -1,8 +1,9 @@
 # Volume mesh of a box
 
-Mesh an analytic box with tetrahedra. The Viewer shows the unmeshed box, the
-full mesh, and the cells with centroids in one half of the box so you can
-inspect the interior.
+Mesh an analytic box with tetrahedra. `result.blocks(3)` selects the volume
+element blocks and `result.vertices()` returns their shared node table.
+The Viewer uses `result.to_volmesh()` to display the full mesh and the cells
+with centroids in one half of the box.
 
 [![Analytic box, full tetrahedral mesh, and half of the cells](../assets/images/viewer/tetrahedra.png)](../assets/images/viewer/tetrahedra.png)
 

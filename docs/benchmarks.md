@@ -55,6 +55,9 @@ bearing patch. The `local-optimized` variant keeps the local size settings and
 raises the Gmsh tetrahedral optimization threshold to 0.6. Compare shape p05,
 the worst shape score, and the median bearing-facet edge length. The script
 also checks that the bearing facets cover the unit-square footprint.
+It reads the outward node loops through `result.face_owners("bearing")`.
+The Desktop view selects the bearing faces through their `sets` attribute on
+the exported `VolMesh`.
 
 ```sh
 python mesh_benchmark.py --case cylinder --variant local

@@ -12,7 +12,23 @@ _DimTag = tuple[int, int]
 
 
 def attached_entities(model: type[gmsh.model], domains: set[_DimTag]) -> set[_DimTag]:
-    """Collect domains, their boundaries, and embedded entities recursively."""
+    """Collect domains, their boundaries, and embedded entities recursively.
+
+    Pass dimension-tag pairs from a synchronized model. Return their union
+    with all recursively attached entities, using positive tags for boundaries.
+
+    Examples
+    --------
+    >>> from compas.geometry import Polygon
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     domains = set(session.add(Polygon.from_rectangle([0, 0, 0], 1, 1)))
+    ...     _ = session.model.occ.synchronize()
+    ...     dimensions = {dim for dim, _ in attached_entities(session.model, domains)}
+    >>> sorted(dimensions)
+    [0, 1, 2]
+
+    """
     attached = set(domains)
     frontier = set(domains)
     while frontier:
@@ -26,8 +42,26 @@ def attached_entities(model: type[gmsh.model], domains: set[_DimTag]) -> set[_Di
     return attached
 
 
-def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Mapping[str, Sequence[_DimTag]]) -> dict[_DimTag, tuple[_DimTag, ...]]:
-    """Fragment OCC domains and name the mesh entities belonging to each constraint."""
+def validate_imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Mapping[str, Sequence[_DimTag]]) -> list[_DimTag]:
+    """Validate OCC domains and constraints before fragmentation.
+
+    Synchronize the model and require distinct domains of dimension two or
+    three. Each named constraint must reference existing entities of one
+    dimension. Return constraint entities in first-seen order, with
+    duplicate tools and entities already present in the domain list removed.
+
+    Examples
+    --------
+    >>> from compas.geometry import Point, Polygon
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     domains = session.add(Polygon.from_rectangle([0, 0, 0], 1, 1))
+    ...     load = session.add(Point(0.5, 0.5, 0))
+    ...     tools = validate_imprint(session.model, domains, {"load": load})
+    >>> tools == list(load)
+    True
+
+    """
     if not domains or len(set(domains)) != len(domains):
         raise ValueError("Provide distinct OCC surface or volume domains to imprint.")
     dimension = domains[0][0]
@@ -38,9 +72,6 @@ def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Ma
     existing = set(cast(list[_DimTag], model.occ.get_entities()))
     if not set(domains) <= existing:
         raise ValueError("Every domain to imprint must be an existing OCC entity.")
-    if model.get_physical_groups() or model.mesh.get_max_node_tag():
-        raise RuntimeError("Imprint geometry before assigning physical groups or generating a mesh.")
-
     tools: list[_DimTag] = []
     for name, entities in constraints.items():
         if not name.strip() or "\0" in name:
@@ -53,7 +84,32 @@ def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Ma
         tools.extend(entities)
 
     domain_set = set(domains)
-    tools = list(dict.fromkeys(entity for entity in tools if entity not in domain_set))
+    return list(dict.fromkeys(entity for entity in tools if entity not in domain_set))
+
+
+def imprint(model: type[gmsh.model], domains: Sequence[_DimTag], constraints: Mapping[str, Sequence[_DimTag]], tools: Sequence[_DimTag]) -> dict[_DimTag, tuple[_DimTag, ...]]:
+    """Fragment OCC domains and register the surviving named constraints.
+
+    Pass the original domains and constraints, plus the tool list from
+    `validate_imprint()`. Return the fragments for each original domain.
+    Raise `ValueError` if domains overlap or any constraint extends off
+    the domains. Fragmentation can modify the model before validation fails.
+
+    Examples
+    --------
+    >>> from compas.geometry import Point, Polygon
+    >>> from compas_gmsh import MeshingSession
+    >>> with MeshingSession() as session:
+    ...     domains = session.add(Polygon.from_rectangle([0, 0, 0], 1, 1))
+    ...     constraints = {"load": session.add(Point(0.5, 0.5, 0))}
+    ...     tools = validate_imprint(session.model, domains, constraints)
+    ...     fragments = imprint(session.model, domains, constraints, tools)
+    ...     result = session.mesh_surface(size=0.5)
+    >>> len(fragments), len(result.sets["load"].nodes)
+    (1, 1)
+
+    """
+    dimension = domains[0][0]
     originals = [*domains, *tools]
     if len(originals) > 1:
         _, groups = cast(tuple[list[_DimTag], list[list[_DimTag]]], model.occ.fragment(domains, tools))

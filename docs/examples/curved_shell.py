@@ -8,6 +8,10 @@ from compas.geometry import Frame
 from compas.geometry import Point
 from compas_gmsh import MeshingSession
 
+# ----------------------------------------------------------------------------
+# Geometry helper
+# ----------------------------------------------------------------------------
+
 
 def cylindrical_face(session: MeshingSession, profile: Arc, height: float) -> tuple[int, int]:
     """Create the lateral OCC face for a sector starting at the positive X axis."""
@@ -22,6 +26,10 @@ def cylindrical_face(session: MeshingSession, profile: Arc, height: float) -> tu
     return lateral
 
 
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
+
 parser = ArgumentParser(description=__doc__)
 parser.add_argument("--family", choices=("triangle", "quad", "mixed"), default="triangle")
 options = parser.parse_args()
@@ -32,15 +40,19 @@ pressure_profile = Arc(radius, 0, pi / 3)
 line_support = Arc(radius, 0.1, 2.9, frame=Frame([0, 0, height / 2]))
 point_load = Point(0, radius, height / 2)
 
+# ----------------------------------------------------------------------------
+# Processing
+# ----------------------------------------------------------------------------
+
 with MeshingSession("curved shell") as session:
     shell = cylindrical_face(session, shell_profile, height)
     patch = cylindrical_face(session, pressure_profile, height)
-    occ = session.model.occ
-    x, y, z = line_support.center
-    arc = (1, occ.add_circle(x, y, z, line_support.radius, angle1=line_support.start_angle, angle2=line_support.end_angle))
-    point = (0, occ.add_point(point_load.x, point_load.y, point_load.z))
-    session.imprint([shell], {"point_load": [point], "line_support": [arc], "pressure": [patch]})
+    session.imprint([shell], {"point_load": point_load, "line_support": line_support, "pressure": [patch]})
     result = session.mesh_surface(size=0.25, family=options.family, method="subdivide" if options.family == "quad" else None)
+
+# ----------------------------------------------------------------------------
+# Results
+# ----------------------------------------------------------------------------
 
 for name, group in result.sets.items():
     print(name, len(group.nodes))

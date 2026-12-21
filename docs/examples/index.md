@@ -51,7 +51,12 @@ and run the command shown from the directory where you saved it. Each script
 creates its own geometry and mesh and opens the Viewer.
 
 Use a Python environment with `compas_gmsh`, `compas_desktop`, and the COMPAS
-version required by your Desktop installation. The curved shell Viewer and
+version required by your Desktop installation. The examples use the current
+COMPAS Scene settings, including `facecolor`, `edgewidth`, and `pointsize`.
+The curved shell Viewer and
 both BRep import scripts also require `compas_occ` with its Open CASCADE bindings.
 The headless commands on the example pages use the
 [project environment](../installation.md#development) from the repository root.
+
+See [How mesh results are structured](../api/result-structure.md) for Desktop
+diagrams of the node table, blocks, named sets, and face ownership.

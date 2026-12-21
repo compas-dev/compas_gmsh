@@ -9,12 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Accept COMPAS geometry, `Mesh`, and `VolMesh` in meshing sessions, including COMPAS objects as named imprint constraints.
+* Add mesh topology, dimension-filtered block, and block node accessors to `MeshResult`.
+* Copy named set membership to the `sets` attributes of exported COMPAS meshes and volume meshes.
+
 ### Changed
 
 * The `/latest/` documentation now tracks `main`, and the site defaults to `/stable/` for the latest release.
 * Restored the table of contents on the API reference pages.
 * Made the COMPAS Desktop examples runnable as standalone scripts.
 * Used native `.brep` exchange for OCC-backed BReps, with STEP for other backends.
+* Use `MeshResult.face_owners()` to find the cells and outward node order for a named face set. `facet_sides()` remains available for compatibility.
 
 ### Removed
 

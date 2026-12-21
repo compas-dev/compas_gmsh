@@ -26,7 +26,7 @@ def test_layered_solids_have_conforming_bearing_facets(family: VolumeFamily, vol
     assert result.quality is not None and result.quality.passed
     volume = result.to_volmesh()
     assert volume.number_of_cells() == len(cells.tags)
-    sides = result.facet_sides("bearing")
+    sides = result.face_owners("bearing")
     assert len(sides) == sum(len(rows) for rows in result.sets["bearing"].elements.values()) > 0
     assert {len(side.nodes) for side in sides} == {cap_nodes}
     assert all(set(side.nodes) <= set(volume.cell_vertices(side.cell[1])) for side in sides)
@@ -44,20 +44,33 @@ def test_mixed_family_accepts_native_tetrahedra_and_prisms() -> None:
         model.occ.synchronize()
         boundary = model.get_boundary([swept, box], oriented=False)
         model.add_physical_group(2, [tag for _, tag in boundary], name="boundary")
+        model.add_physical_group(3, [swept[1]], name="swept")
+        model.add_physical_group(3, [box[1]], name="box")
         result = session.mesh_volume(size=0.4, family="mixed")
         with pytest.raises(RuntimeError, match="Requested element family 'hex'"):
             session.mesh_volume(size=0.4, family="hex")
 
     blocks = [block for block in result.element_blocks if block.dimension == 3]
     assert {block.element_type for block in blocks} == {4, 6}
-    sides = result.facet_sides("boundary")
+    sides = result.face_owners("boundary")
     assert {result.element_blocks[side.cell[0]].element_type for side in sides} == {4, 6}
     assert {len(side.nodes) for side in sides} == {3, 4}
     assert len(sides) == sum(len(rows) for rows in result.sets["boundary"].elements.values())
     volume = result.to_volmesh()
     assert volume.number_of_cells() == sum(len(block.tags) for block in blocks)
+    assert {frozenset(volume.halfface_vertices(face)) for face in volume.faces_where(sets="boundary")} == {frozenset(side.nodes) for side in sides}
+    for name in ("swept", "box"):
+        expected = {frozenset(row) for index, rows in result.sets[name].elements.items() for row in result.element_blocks[index].connectivity[rows]}
+        assert expected
+        assert {frozenset(volume.cell_vertices(cell)) for cell in volume.cells_where(sets=name)} == expected
     (first, second) = blocks
     assert set(volume.cell_vertices(len(first.tags))) == set(second.connectivity[0])
+    assert result.cells() == tuple(tuple(row) for block in blocks for row in block.connectivity.tolist())
+    faces = {frozenset(face) for face in result.faces()}
+    assert len(faces) == len(result.faces())
+    assert faces == {frozenset(volume.halfface_vertices(face)) for face in volume.halffaces()}
+    assert len(faces) > sum(len(block.tags) for block in result.blocks(2))
+    assert {tuple(edge) for edge in result.edges().tolist()} == {tuple(sorted(edge)) for edge in volume.edges()}
 
 
 def test_quad_family_restores_recombination_options() -> None:
