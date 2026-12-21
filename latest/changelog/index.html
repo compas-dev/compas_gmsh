@@ -705,6 +705,8 @@
       
         
       
+        
+      
     
     
     
@@ -767,6 +769,34 @@
     
   
     Meshing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/result-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Result structure
   
 
     
@@ -1967,12 +1997,18 @@
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¤</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">¤</a></h3>
+<ul>
+<li>Accept COMPAS geometry, <code>Mesh</code>, and <code>VolMesh</code> in meshing sessions, including COMPAS objects as named imprint constraints.</li>
+<li>Add mesh topology, dimension-filtered block, and block node accessors to <code>MeshResult</code>.</li>
+<li>Copy named set membership to the <code>sets</code> attributes of exported COMPAS meshes and volume meshes.</li>
+</ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">¤</a></h3>
 <ul>
 <li>The <code>/latest/</code> documentation now tracks <code>main</code>, and the site defaults to <code>/stable/</code> for the latest release.</li>
 <li>Restored the table of contents on the API reference pages.</li>
 <li>Made the COMPAS Desktop examples runnable as standalone scripts.</li>
 <li>Used native <code>.brep</code> exchange for OCC-backed BReps, with STEP for other backends.</li>
+<li>Use <code>MeshResult.face_owners()</code> to find the cells and outward node order for a named face set. <code>facet_sides()</code> remains available for compatibility.</li>
 </ul>
 <h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">¤</a></h3>
 <h2 id="050-2026-12-18">[0.5.0] 2026-12-18<a class="headerlink" href="#050-2026-12-18" title="Permanent link">¤</a></h2>

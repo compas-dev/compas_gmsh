@@ -33,6 +33,10 @@ from compas_gmsh import MeshSizing
 from compas_gmsh import SurfaceFamily
 from compas_gmsh import mesh_surface
 
+# ----------------------------------------------------------------------------
+# Meshing helpers
+# ----------------------------------------------------------------------------
+
 
 def _hexagonal_plate(outline: Polygon, side: float) -> tuple[Mesh, list[int]]:
     """Clip a regular honeycomb to the XY plate and keep the clipped face keys."""
@@ -60,8 +64,7 @@ def _hexagonal_plate(outline: Polygon, side: float) -> tuple[Mesh, list[int]]:
 def mesh_box(box: Box, family: Literal["tet", "hex"]) -> MeshResult:
     """Mesh the box with unstructured tetrahedra or structured hexes."""
     with MeshingSession() as session:
-        x, y, z = box.corner(0)
-        session.model.occ.add_box(x, y, z, box.xsize, box.ysize, box.zsize)
+        session.add(box)
         return session.mesh_volume(size=0.35, family=family, method="transfinite" if family == "hex" else None)
 
 
@@ -88,36 +91,36 @@ def mesh_layers(box: Box, family: Literal["hex", "prism", "mixed"]) -> MeshResul
         result = session.mesh_volume(size=0.35, family=family)
 
     if family == "mixed":
-        sides = result.facet_sides("interface")
+        sides = result.face_owners("interface")
         assert len(sides) == 2 * len({side.facet for side in sides})
     return result
 
 
+# ----------------------------------------------------------------------------
+# Viewing helpers
+# ----------------------------------------------------------------------------
+
+
 def add_constrained_plate(scene: Scene, result: MeshResult, name: str, *, parent: Group, triangle_color: str | None = None) -> None:
     """Show the surface and its pressure, line support, and point load sets."""
-    pressure = result.sets["pressure"].elements
+    mesh = result.to_mesh()
     face_colors = ColorDict(default="CBD5E1")
-    offset = 0
-    for index, block in enumerate(result.element_blocks):
-        if block.dimension == 2:
-            if triangle_color is not None and block.connectivity.shape[1] == 3:
-                for face in range(len(block.tags)):
-                    face_colors[offset + face] = triangle_color
-            for face in pressure.get(index, ()):
-                face_colors[offset + int(face)] = "F3AC59"
-            offset += len(block.tags)
+    if triangle_color is not None:
+        for face in mesh.faces():
+            if len(mesh.face_vertices(face)) == 3:
+                face_colors[face] = triangle_color
+    for face in mesh.faces_where(sets="pressure"):
+        face_colors[face] = "F3AC59"
 
     edge_colors = ColorDict(default="627082")
-    for block, rows in result.sets["line_support"].elements.items():
-        for first, second in result.element_blocks[block].connectivity[rows]:
-            u, v = int(first), int(second)
-            edge_colors[u, v] = "165CC7"
-            edge_colors[v, u] = "165CC7"
+    for u, v in mesh.edges_where(sets="line_support"):
+        edge_colors[u, v] = "165CC7"
+        edge_colors[v, u] = "165CC7"
 
-    (load_node,) = result.sets["point_load"].nodes
-    x, y, z = result.nodes[load_node]
-    scene.add(result.to_mesh(), parent=parent, name=name, face_color=face_colors, edge_color=edge_colors, edge_width=1.5, show_edges=True, show_vertices=False)
-    scene.add(Point(x, y, z), parent=parent, name="Point load", color="C82F51", point_size=12)
+    (load_node,) = mesh.vertices_where(sets="point_load")
+    x, y, z = mesh.vertex_coordinates(load_node)
+    scene.add(mesh, parent=parent, name=name, facecolor=face_colors, edgecolor=edge_colors, edgewidth=1.5, show_edges=True, show_vertices=False)
+    scene.add(Point(x, y, z), parent=parent, name="Point load", color="C82F51", pointsize=12)
 
 
 CELL_COLORS = {4: "8BA8CB", 5: "7ABEB8", 6: "BAAAD7", 7: "F1A958"}
@@ -132,7 +135,7 @@ def add_volume_section(scene: Scene, result: MeshResult, name: str, parent: Grou
     """Expose cell faces on the near side of a centroid-based half section."""
     volume = result.to_volmesh()
     kept = {cell for cell in volume.cells() if volume.cell_centroid(cell).y > midplane + TOL.absolute}
-    cell_colors = [CELL_COLORS[block.element_type] for block in result.element_blocks if block.dimension == 3 for _ in block.tags]
+    cell_colors = [CELL_COLORS[block.element_type] for block in result.blocks(3) for _ in block.tags]
     face_colors = ColorDict()
     boundary = []
     for cell in sorted(kept):
@@ -146,15 +149,19 @@ def add_volume_section(scene: Scene, result: MeshResult, name: str, parent: Grou
         volume,
         parent=parent,
         name=name,
-        face_keys=boundary,
-        edge_keys=edges,
+        facekeys=boundary,
+        edgekeys=edges,
         show_faces=True,
         show_cells=False,
-        face_color=face_colors,
-        edge_color="405267",
-        edge_width=1.2,
+        facecolor=face_colors,
+        edgecolor="405267",
+        edgewidth=1.2,
     )
 
+
+# ----------------------------------------------------------------------------
+# Surface setup
+# ----------------------------------------------------------------------------
 
 plate = Polygon.from_rectangle([0, 0, 0], 1.5, 1)
 pressure = Polygon([[0.65, 0.27, 0], [1.28, 0.35, 0], [1.15, 0.76, 0]])
@@ -169,13 +176,32 @@ surface_cases: tuple[tuple[str, SurfaceFamily, Literal["subdivide"] | None], ...
     ("Triangles + quads", "mixed", None),
 )
 sizing = MeshSizing(background_size=0.2)
+
+# ----------------------------------------------------------------------------
+# Surface processing
+# ----------------------------------------------------------------------------
+
 surfaces = {label: mesh_surface(plate, sizing=sizing, constraints=constraints, family=family, method=method) for label, family, method in surface_cases}
 hexagons, clipped_cells = _hexagonal_plate(plate, side=0.11)
+
+# ----------------------------------------------------------------------------
+# Tiling checks
+# ----------------------------------------------------------------------------
+
 assert hexagons.is_valid() and hexagons.is_manifold()
 assert isclose(hexagons.area, plate.area)
 assert {len(hexagons.face_vertices(face)) for face in set(hexagons.faces()) - set(clipped_cells)} == {6}
 
+# ----------------------------------------------------------------------------
+# Solid setup
+# ----------------------------------------------------------------------------
+
 box = Box(1.5, 1, 1, frame=Frame([0.75, 0.5, 0.5]))
+
+# ----------------------------------------------------------------------------
+# Solid processing
+# ----------------------------------------------------------------------------
+
 solids = {
     "Tetrahedra": mesh_box(box, "tet"),
     "Structured hexahedra": mesh_box(box, "hex"),
@@ -184,8 +210,16 @@ solids = {
     "Hexahedra + pyramids + tetrahedra": mesh_layers(box, "mixed"),
 }
 
-assert {block.element_type for block in surfaces["Triangles + quads"].element_blocks if block.dimension == 2} == {2, 3}
-assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].element_blocks if block.dimension == 3} == {4, 5, 7}
+# ----------------------------------------------------------------------------
+# Element family checks
+# ----------------------------------------------------------------------------
+
+assert {block.element_type for block in surfaces["Triangles + quads"].blocks(2)} == {2, 3}
+assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].blocks(3)} == {4, 5, 7}
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
 
 scene = Scene("Meshing element families")
 surface_row = scene.add_group("Surface meshes")
@@ -194,10 +228,10 @@ volume_row = scene.add_group("Volume meshes")
 plate_rotation = Rotation.from_axis_and_angle([1, 0, 0], pi / 2)
 plate_base, spacing = 2.1, 2.05
 source = scene.add_group("Source plate", parent=surface_row, transformation=Translation.from_vector([0, 0, plate_base]) * plate_rotation)
-scene.add(plate, parent=source, name="Plate boundary", color="83BDB8", show_fill=False, boundary_width=2)
+scene.add(plate, parent=source, name="Plate boundary", color="83BDB8", show_fill=False, boundarywidth=2)
 scene.add(pressure, parent=source, name="Pressure footprint", color="F3AC59")
-scene.add(line_support, parent=source, name="Line support", color="165CC7", stroke_width=2.5)
-scene.add(point_load, parent=source, name="Point load", color="C82F51", point_size=12)
+scene.add(line_support, parent=source, name="Line support", color="165CC7", linewidth=2.5)
+scene.add(point_load, parent=source, name="Point load", color="C82F51", pointsize=12)
 add_label(scene, "Source plate", (0.75, 0, 3.28))
 
 for column, (label, result) in enumerate(surfaces.items(), start=1):
@@ -216,15 +250,15 @@ scene.add(
     parent=surface_row,
     name="Hexagonal tiling with clipped boundary cells",
     transformation=Translation.from_vector([hex_x, 0, plate_base]) * plate_rotation,
-    face_color=hex_colors,
-    edge_color="405267",
-    edge_width=1.5,
+    facecolor=hex_colors,
+    edgecolor="405267",
+    edgewidth=1.5,
     show_edges=True,
     show_vertices=False,
 )
 add_label(scene, "Hexagonal tiling", (hex_x + 0.75, 0, 3.28))
 
-scene.add(box, parent=volume_row, name="Source solid", color="83BDB8", show_edges=True, edge_color="3B7772", edge_width=1.5)
+scene.add(box, parent=volume_row, name="Source solid", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5)
 add_label(scene, "Source solid", (0.75, 0.5, 1.42))
 for column, (label, result) in enumerate(solids.items(), start=1):
     x = column * spacing

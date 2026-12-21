@@ -20,6 +20,10 @@ from compas_gmsh import MeshSizing
 from compas_gmsh import SurfaceFamily
 from compas_gmsh import mesh_surface
 
+# ----------------------------------------------------------------------------
+# Meshing helpers
+# ----------------------------------------------------------------------------
+
 
 def _hexagonal_plate(outline: Polygon, side: float) -> tuple[Mesh, list[int]]:
     """Clip a regular honeycomb to the XY plate and keep the clipped face keys."""
@@ -47,8 +51,7 @@ def _hexagonal_plate(outline: Polygon, side: float) -> tuple[Mesh, list[int]]:
 def mesh_box(box: Box, family: Literal["tet", "hex"]) -> MeshResult:
     """Mesh the box with unstructured tetrahedra or structured hexes."""
     with MeshingSession() as session:
-        x, y, z = box.corner(0)
-        session.model.occ.add_box(x, y, z, box.xsize, box.ysize, box.zsize)
+        session.add(box)
         return session.mesh_volume(size=0.35, family=family, method="transfinite" if family == "hex" else None)
 
 
@@ -75,10 +78,14 @@ def mesh_layers(box: Box, family: Literal["hex", "prism", "mixed"]) -> MeshResul
         result = session.mesh_volume(size=0.35, family=family)
 
     if family == "mixed":
-        sides = result.facet_sides("interface")
+        sides = result.face_owners("interface")
         assert len(sides) == 2 * len({side.facet for side in sides})
     return result
 
+
+# ----------------------------------------------------------------------------
+# Surface setup
+# ----------------------------------------------------------------------------
 
 plate = Polygon.from_rectangle([0, 0, 0], 1.5, 1)
 pressure = Polygon([[0.65, 0.27, 0], [1.28, 0.35, 0], [1.15, 0.76, 0]])
@@ -93,13 +100,32 @@ surface_cases: tuple[tuple[str, SurfaceFamily, Literal["subdivide"] | None], ...
     ("Triangles + quads", "mixed", None),
 )
 sizing = MeshSizing(background_size=0.2)
+
+# ----------------------------------------------------------------------------
+# Surface processing
+# ----------------------------------------------------------------------------
+
 surfaces = {label: mesh_surface(plate, sizing=sizing, constraints=constraints, family=family, method=method) for label, family, method in surface_cases}
 hexagons, clipped_cells = _hexagonal_plate(plate, side=0.11)
+
+# ----------------------------------------------------------------------------
+# Tiling checks
+# ----------------------------------------------------------------------------
+
 assert hexagons.is_valid() and hexagons.is_manifold()
 assert isclose(hexagons.area, plate.area)
 assert {len(hexagons.face_vertices(face)) for face in set(hexagons.faces()) - set(clipped_cells)} == {6}
 
+# ----------------------------------------------------------------------------
+# Solid setup
+# ----------------------------------------------------------------------------
+
 box = Box(1.5, 1, 1, frame=Frame([0.75, 0.5, 0.5]))
+
+# ----------------------------------------------------------------------------
+# Solid processing
+# ----------------------------------------------------------------------------
+
 solids = {
     "Tetrahedra": mesh_box(box, "tet"),
     "Structured hexahedra": mesh_box(box, "hex"),
@@ -108,10 +134,18 @@ solids = {
     "Hexahedra + pyramids + tetrahedra": mesh_layers(box, "mixed"),
 }
 
-assert {block.element_type for block in surfaces["Triangles + quads"].element_blocks if block.dimension == 2} == {2, 3}
-assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].element_blocks if block.dimension == 3} == {4, 5, 7}
+# ----------------------------------------------------------------------------
+# Element family checks
+# ----------------------------------------------------------------------------
+
+assert {block.element_type for block in surfaces["Triangles + quads"].blocks(2)} == {2, 3}
+assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].blocks(3)} == {4, 5, 7}
+
+# ----------------------------------------------------------------------------
+# Results
+# ----------------------------------------------------------------------------
 
 for label, result in (surfaces | solids).items():
-    counts = ", ".join(f"{len(block.tags)} × {block.name}" for block in result.element_blocks if block.dimension == result.dimension)
+    counts = ", ".join(f"{len(block.tags)} × {block.name}" for block in result.blocks(result.dimension))
     print(label, counts, sep="  ")
 print(f"Hexagonal tiling  {hexagons.number_of_faces() - len(clipped_cells)} regular hexagons, {len(clipped_cells)} clipped boundary cells")

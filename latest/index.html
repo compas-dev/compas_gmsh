@@ -715,6 +715,8 @@
       
         
       
+        
+      
     
     
     
@@ -777,6 +779,34 @@
     
   
     Meshing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="api/result-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Result structure
   
 
     
@@ -1023,13 +1053,17 @@
 <p>The package supports:</p>
 <ul>
 <li>planar and solid mesh generation;</li>
-<li>shared node coordinates, typed element connectivity, and named mesh sets;</li>
-<li>conversion of first-order surface meshes to COMPAS <code>Mesh</code>;</li>
+<li>COMPAS geometry, <code>Mesh</code>, and <code>VolMesh</code> as meshing inputs;</li>
+<li>node, edge, face, cell, and dimension-filtered element block accessors;</li>
+<li>named mesh sets and outward-oriented face ownership;</li>
+<li>conversion of supported first-order elements to COMPAS <code>Mesh</code> and <code>VolMesh</code> with searchable <code>sets</code> attributes;</li>
 <li>STEP file import and COMPAS BRep import; and</li>
 <li>direct access to the underlying Gmsh model, mesh, and OCC APIs for advanced meshing workflows.</li>
 </ul>
 <p>All automated runtime checks are headless. The wrapper does not open the Gmsh
 GUI or bundle the Gmsh SDK.</p>
+<p>See <a href="api/result-structure/">How mesh results are structured</a> for diagrams and
+the accessor reference.</p>
 
 
 

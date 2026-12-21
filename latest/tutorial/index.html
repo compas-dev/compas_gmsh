@@ -421,10 +421,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#imprint-constraints-on-a-curved-shell" class="md-nav__link">
+  <a href="#add-geometry-and-constraints-in-a-session" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Imprint constraints on a curved shell
+        Add geometry and constraints in a session
       
     </span>
   </a>
@@ -447,6 +447,17 @@
     <span class="md-ellipsis">
       
         Apply a bearing patch to a solid boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#find-named-sets-on-a-compas-mesh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find named sets on a COMPAS mesh
       
     </span>
   </a>
@@ -892,6 +903,8 @@
       
         
       
+        
+      
     
     
     
@@ -954,6 +967,34 @@
     
   
     Meshing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/result-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Result structure
   
 
     
@@ -1215,10 +1256,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#imprint-constraints-on-a-curved-shell" class="md-nav__link">
+  <a href="#add-geometry-and-constraints-in-a-session" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Imprint constraints on a curved shell
+        Add geometry and constraints in a session
       
     </span>
   </a>
@@ -1241,6 +1282,17 @@
     <span class="md-ellipsis">
       
         Apply a bearing patch to a solid boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#find-named-sets-on-a-compas-mesh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find named sets on a COMPAS mesh
       
     </span>
   </a>
@@ -1347,29 +1399,36 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">plate</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_surface</span><span class="p">(</span><span class="n">plate</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
 </span></code></pre></div>
-<p><code>size</code> is an upper bound on the Gmsh target size, in the geometry's length
-units. Each row in <code>result.nodes</code> contains three coordinates. Each block in
-<code>result.element_blocks</code> contains the elements of one Gmsh type. Its connectivity
-uses zero-based indices into <code>result.nodes</code> in native Gmsh node order. The result
-includes boundary elements alongside the plate triangles. <code>result.node_tags</code>
-gives the native Gmsh tag for each node row.</p>
+<p><code>size</code> is an upper bound on the Gmsh target size in the geometry's length
+units. <code>result.vertices()</code> returns the shared XYZ coordinate table, and
+<code>result.node_tags</code> gives the native Gmsh tag for each row. Each element block
+groups one Gmsh element type and order. Its connectivity uses zero-based
+indices into the coordinate table in native local node order. Use
+<code>result.blocks(2)</code> for the surface blocks and <code>result.blocks(1)</code> for the
+line element blocks along boundaries and constraints.</p>
 <h2 id="pass-connectivity-to-an-fe-backend">Pass connectivity to an FE backend<a class="headerlink" href="#pass-connectivity-to-an-fe-backend" title="Permanent link">¤</a></h2>
 <p>Use the coordinate array and the element blocks of the analysis dimension
 as the solver input. Keep the lower-dimensional blocks and named sets
 available for boundary conditions and loads.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">nodes</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">nodes</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">connectivity_by_type</span> <span class="o">=</span> <span class="p">{</span><span class="n">block</span><span class="o">.</span><span class="n">element_type</span><span class="p">:</span> <span class="n">block</span><span class="o">.</span><span class="n">connectivity</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">element_blocks</span> <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">dimension</span> <span class="o">==</span> <span class="n">result</span><span class="o">.</span><span class="n">dimension</span><span class="p">}</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">nodes</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">vertices</span><span class="p">()</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">blocks</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">blocks</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">dimension</span><span class="p">)</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">connectivity_by_type</span> <span class="o">=</span> <span class="p">{</span><span class="n">block</span><span class="o">.</span><span class="n">element_type</span><span class="p">:</span> <span class="n">block</span><span class="o">.</span><span class="n">connectivity</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">blocks</span><span class="p">}</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">first_block_indices</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">block_node_indices</span><span class="p">(</span><span class="n">blocks</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">first_block_nodes</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">block_nodes</span><span class="p">(</span><span class="n">blocks</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 </span></code></pre></div>
-<p>These are references to the result's read-only arrays. The backend adapter
-can pass them through if it accepts zero-based indices and Gmsh node
-ordering. Translate numbering and local node order where the backend
-requires a different convention. For a solid surface load,
-<code>result.facet_sides(name)</code> also provides the owning cells and outward
-node loops directly from the result.</p>
-<p>Use <code>result.to_mesh()</code> for a COMPAS surface mesh or <code>result.to_volmesh()</code>
-for a COMPAS volume mesh when you need topology queries or mesh editing.
-These conversions build independent data structures with connectivity
-and adjacency information.</p>
+<p>The node table and connectivity are read-only. <code>block_node_indices()</code>
+returns the unique indices used by the selected block in ascending order.
+<code>block_nodes()</code> returns their coordinates in the same order. Connectivity
+still indexes the shared table <code>nodes</code>. A backend that expects a block-local
+node table needs remapped connectivity. Both accessors accept an
+<code>ElementBlock</code> or its index in <code>result.element_blocks</code>.</p>
+<p>Use <code>result.edges()</code> and <code>result.faces()</code> for unique corner connectivity,
+including interior edges and faces. <code>result.cells()</code> keeps the full volume
+element connectivity in block and row order. For mesh editing and adjacency
+queries, use <code>result.to_mesh()</code> for a COMPAS surface mesh or
+<code>result.to_volmesh()</code> for a COMPAS volume mesh. See
+<a href="../api/result-structure/">How mesh results are structured</a> for the returned
+keys and examples of face ownership.</p>
 <h2 id="mesh-a-plate-with-load-and-support-domains">Mesh a plate with load and support domains<a class="headerlink" href="#mesh-a-plate-with-load-and-support-domains" title="Permanent link">¤</a></h2>
 <p>Use <code>holes</code> for polygonal openings and <code>constraints</code> for named regions on a
 planar COMPAS <code>Polygon</code>. Points become mesh nodes. Lines and polylines become
@@ -1381,69 +1440,109 @@ over to <code>result.sets</code> when the regions are split by the mesher.</p>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">plate</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">opening</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">footprint</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">mesh</span> <span class="o">=</span> <span class="n">mesh_surface</span><span class="p">(</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">pressure_footprint</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">plate_result</span> <span class="o">=</span> <span class="n">mesh_surface</span><span class="p">(</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">plate</span><span class="p">,</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">size</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="n">holes</span><span class="o">=</span><span class="p">[</span><span class="n">opening</span><span class="p">],</span>
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="n">constraints</span><span class="o">=</span><span class="p">{</span>
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>        <span class="s2">"point_load"</span><span class="p">:</span> <span class="n">Point</span><span class="p">(</span><span class="mf">3.5</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
 </span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>        <span class="s2">"line_support"</span><span class="p">:</span> <span class="n">Line</span><span class="p">([</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">7</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span>
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>        <span class="s2">"pressure"</span><span class="p">:</span> <span class="n">footprint</span><span class="p">,</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>        <span class="s2">"pressure"</span><span class="p">:</span> <span class="n">pressure_footprint</span><span class="p">,</span>
 </span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>    <span class="p">},</span>
 </span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="p">)</span>
 </span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>
-</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="p">(</span><span class="n">load_node</span><span class="p">,)</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">sets</span><span class="p">[</span><span class="s2">"point_load"</span><span class="p">]</span><span class="o">.</span><span class="n">nodes</span>
-</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="k">for</span> <span class="n">block_index</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">sets</span><span class="p">[</span><span class="s2">"pressure"</span><span class="p">]</span><span class="o">.</span><span class="n">elements</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="n">pressure_faces</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">[</span><span class="n">block_index</span><span class="p">]</span><span class="o">.</span><span class="n">connectivity</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="n">plate_mesh</span> <span class="o">=</span> <span class="n">plate_result</span><span class="o">.</span><span class="n">to_mesh</span><span class="p">()</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="p">(</span><span class="n">load_vertex</span><span class="p">,)</span> <span class="o">=</span> <span class="n">plate_mesh</span><span class="o">.</span><span class="n">vertices_where</span><span class="p">(</span><span class="n">sets</span><span class="o">=</span><span class="s2">"point_load"</span><span class="p">)</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="n">support_edges</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">plate_mesh</span><span class="o">.</span><span class="n">edges_where</span><span class="p">(</span><span class="n">sets</span><span class="o">=</span><span class="s2">"line_support"</span><span class="p">))</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="n">pressure_faces</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">plate_mesh</span><span class="o">.</span><span class="n">faces_where</span><span class="p">(</span><span class="n">sets</span><span class="o">=</span><span class="s2">"pressure"</span><span class="p">))</span>
 </span></code></pre></div>
 <p>The plate outline determines the surface orientation. Constraints may touch or
 follow the plate or opening boundaries and must be fully covered by the modeled
 plate. The caller supplies the pressure footprint and assigns the load values in
 the FE model. Mesh indices belong to an individual result, so use the names to
 retrieve the sets again after remeshing.</p>
-<h2 id="imprint-constraints-on-a-curved-shell">Imprint constraints on a curved shell<a class="headerlink" href="#imprint-constraints-on-a-curved-shell" title="Permanent link">¤</a></h2>
-<p>Create or import the shell and its constraints as OCC entities in a <code>MeshingSession</code>.
-Use <code>session.imprint(domains, constraints)</code> before meshing. Both arguments use
-Gmsh dimension and tag pairs. Curves and patches must follow the actual shell
-geometry. The method resolves the new entity tags after fragmentation and
-registers each named group for use through <code>result.sets</code>.</p>
+<h2 id="add-geometry-and-constraints-in-a-session">Add geometry and constraints in a session<a class="headerlink" href="#add-geometry-and-constraints-in-a-session" title="Permanent link">¤</a></h2>
+<p>Use <code>session.add(geometry)</code> to add COMPAS objects and then call
+<code>session.mesh_surface()</code> or <code>session.mesh_volume()</code>. A <code>Mesh</code> supplies faceted
+surfaces and a <code>VolMesh</code> supplies volumes with shared cell interfaces. Use
+planar faces for both data structures.</p>
+<p>When you have named constraints, pass the domain and the COMPAS constraint
+objects together to <code>session.imprint()</code> before meshing.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Line</span><span class="p">,</span> <span class="n">Point</span><span class="p">,</span> <span class="n">Polygon</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshingSession</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">panel</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">with</span> <span class="n">MeshingSession</span><span class="p">()</span> <span class="k">as</span> <span class="n">session</span><span class="p">:</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">session</span><span class="o">.</span><span class="n">imprint</span><span class="p">(</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        <span class="n">panel</span><span class="p">,</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>        <span class="p">{</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>            <span class="s2">"load"</span><span class="p">:</span> <span class="n">Point</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>            <span class="s2">"support"</span><span class="p">:</span> <span class="n">Line</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>        <span class="p">},</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="p">)</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">result</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">mesh_surface</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="n">load_nodes</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">sets</span><span class="p">[</span><span class="s2">"load"</span><span class="p">]</span><span class="o">.</span><span class="n">nodes</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="n">load_points</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">vertices</span><span class="p">()[</span><span class="n">load_nodes</span><span class="p">]</span>
+</span></code></pre></div>
+<p>The same call accepts an existing shell BRep and constraints that follow the
+shell geometry. The names carry through to <code>result.sets</code> after meshing.</p>
 <p>The <a href="../examples/curved_shell.py">cylindrical shell example</a> imprints a point and an
 arc together with a cylindrical pressure patch. The point and arc meet at a
 shared mesh node.</p>
 <h2 id="mesh-a-solid">Mesh a solid<a class="headerlink" href="#mesh-a-solid" title="Permanent link">¤</a></h2>
-<p>Pass a STEP path or a COMPAS BRep to <code>mesh_volume()</code>. For a COMPAS BRep,
+<p>Pass a COMPAS solid such as <code>Box</code> or <code>Cylinder</code>, a solid <code>Brep</code>, a <code>VolMesh</code>, or
+a STEP path to <code>mesh_volume()</code>. For a COMPAS BRep,
 the package uses a temporary Open CASCADE <code>.brep</code> file if the backend
 supports that export. Other backends use STEP. The temporary file is
 removed even if import fails.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_volume</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="s2">"solid.step"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">:</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">dimension</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">connectivity</span><span class="p">))</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Box</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_volume</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">blocks</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">connectivity</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">block_node_indices</span><span class="p">(</span><span class="n">block</span><span class="p">)))</span>
 </span></code></pre></div>
 <h2 id="apply-a-bearing-patch-to-a-solid-boundary">Apply a bearing patch to a solid boundary<a class="headerlink" href="#apply-a-bearing-patch-to-a-solid-boundary" title="Permanent link">¤</a></h2>
 <p>Pass a mapping of names to planar COMPAS polygons in <code>constraints</code>. Each
-polygon must lie on the exterior of the solid. <code>facet_sides()</code> gives the
-element-block and row indices of each facet and its owning tetrahedron. The
-node order gives a normal pointing away from the owning tetrahedron, regardless
-of the polygon's winding.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Polygon</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_volume</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">footprint</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="s2">"block.step"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span> <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s2">"bearing"</span><span class="p">:</span> <span class="n">footprint</span><span class="p">})</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">facet_sides</span><span class="p">(</span><span class="s2">"bearing"</span><span class="p">):</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">block_index</span><span class="p">,</span> <span class="n">cell_row</span> <span class="o">=</span> <span class="n">side</span><span class="o">.</span><span class="n">cell</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="n">cell</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">[</span><span class="n">block_index</span><span class="p">]</span><span class="o">.</span><span class="n">connectivity</span><span class="p">[</span><span class="n">cell_row</span><span class="p">]</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">facet_points</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">side</span><span class="o">.</span><span class="n">nodes</span><span class="p">)]</span>
+polygon must lie on the exterior of the solid. <code>face_owners()</code> returns a tuple
+of <code>FacetSide</code> records. Each record identifies the face element and its owning
+volume element by block index and row index. Its node loop winds outward
+from the owning cell, regardless of the polygon's winding.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Box</span><span class="p">,</span> <span class="n">Polygon</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_volume</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">bearing_footprint</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="o">-</span><span class="mf">0.25</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">],</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">bearing_result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span> <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s2">"bearing"</span><span class="p">:</span> <span class="n">bearing_footprint</span><span class="p">})</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">bearing_result</span><span class="o">.</span><span class="n">face_owners</span><span class="p">(</span><span class="s2">"bearing"</span><span class="p">):</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    <span class="n">block_index</span><span class="p">,</span> <span class="n">cell_row</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">cell</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>    <span class="n">cell</span> <span class="o">=</span> <span class="n">bearing_result</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">[</span><span class="n">block_index</span><span class="p">]</span><span class="o">.</span><span class="n">connectivity</span><span class="p">[</span><span class="n">cell_row</span><span class="p">]</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="n">face_points</span> <span class="o">=</span> <span class="n">bearing_result</span><span class="o">.</span><span class="n">vertices</span><span class="p">()[</span><span class="nb">list</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">nodes</span><span class="p">)]</span>
 </span></code></pre></div>
-<p>The <a href="../examples/bearing.py">STEP bearing example</a> builds the input solid and
-runs the full workflow. For adjacent solids, imprint the volumes together
-before meshing and tag their shared CAD surface as a physical group. Its
-facets share the same nodes and have two sides, each oriented outward from
-its own cell. This lets the FE adapter select the required side by cell.</p>
+<p>The <a href="../examples/bearing/">STEP bearing example</a> runs the same workflow with
+a STEP input. For adjacent solids, imprint the volumes together and name
+their shared surface before meshing. Each interior face element contributes
+two owner records, with a node loop oriented outward from each cell. Each
+exterior face element contributes one record.</p>
+<h2 id="find-named-sets-on-a-compas-mesh">Find named sets on a COMPAS mesh<a class="headerlink" href="#find-named-sets-on-a-compas-mesh" title="Permanent link">¤</a></h2>
+<p><code>to_mesh()</code> and <code>to_volmesh()</code> copy named set membership to a <code>sets</code> list
+attribute on the corresponding vertices, edges, faces, and volume cells.
+Use the COMPAS attribute filters to select these entities by set name.
+An entity can belong to several sets. Read the full list for a face with
+<code>face_attribute(face, "sets")</code>. Membership is copied wherever the named
+entities exist in the exported topology.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># On the solid with a bearing patch</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">volume</span> <span class="o">=</span> <span class="n">bearing_result</span><span class="o">.</span><span class="n">to_volmesh</span><span class="p">()</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">bearing_faces</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">volume</span><span class="o">.</span><span class="n">faces_where</span><span class="p">(</span><span class="n">sets</span><span class="o">=</span><span class="s2">"bearing"</span><span class="p">))</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">bearing_cells</span> <span class="o">=</span> <span class="p">{</span><span class="n">volume</span><span class="o">.</span><span class="n">halfface_cell</span><span class="p">(</span><span class="n">face</span><span class="p">)</span> <span class="k">for</span> <span class="n">face</span> <span class="ow">in</span> <span class="n">bearing_faces</span><span class="p">}</span>
+</span></code></pre></div>
+<p>An interior face appears once in <code>faces_where()</code> and shares its attributes
+across both halffaces. Use <code>halfface_opposite_cell(face)</code> to find the cell on
+the other side, or <code>cells_where(sets=name)</code> to select cells in a named volume
+group. Use <code>result.sets[name]</code> when you need the native block and row indices,
+and <code>result.face_owners(name)</code> when you need each owning cell's outward node
+order.</p>
 <h2 id="choose-an-element-family">Choose an element family<a class="headerlink" href="#choose-an-element-family" title="Permanent link">¤</a></h2>
 <p>Use <code>family="triangle"</code> or <code>family="quad"</code> to require that family in the
 surface mesh. With <code>family="mixed"</code>, Gmsh recombines triangles where it can
@@ -1453,8 +1552,8 @@ checks work with either family.</p>
 includes a COMPAS hexagonal tiling beside the Gmsh surface meshes. In the
 volume API, <code>family="hex"</code> selects hexahedra, which are cells with six
 quadrilateral faces.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_surface</span><span class="p">(</span><span class="n">plate</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="s2">"quad"</span><span class="p">,</span> <span class="n">holes</span><span class="o">=</span><span class="p">[</span><span class="n">opening</span><span class="p">],</span> <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s2">"pressure"</span><span class="p">:</span> <span class="n">footprint</span><span class="p">})</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">mesh</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">to_mesh</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_surface</span><span class="p">(</span><span class="n">plate</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="s2">"quad"</span><span class="p">,</span> <span class="n">holes</span><span class="o">=</span><span class="p">[</span><span class="n">opening</span><span class="p">],</span> <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s2">"pressure"</span><span class="p">:</span> <span class="n">pressure_footprint</span><span class="p">})</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">mesh</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">to_mesh</span><span class="p">()</span>
 </span></code></pre></div>
 <p>Quad selection uses full-quad recombination by default. On curved or periodic
 CAD faces that this algorithm cannot handle, use <code>family="quad", method="subdivide"</code>.
@@ -1464,8 +1563,8 @@ generally be smaller than the requested size.</p>
 to size a structured hex mesh. Compatible edge divisions can propagate
 refinement across the block. For exact counts, set the curve divisions
 through <code>session.model.mesh</code> before calling <code>session.mesh_volume(family="hex")</code>.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="s2">"block.step"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.25</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="s2">"hex"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"transfinite"</span><span class="p">)</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">volume</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">to_volmesh</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="s2">"block.step"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.25</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="s2">"hex"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"transfinite"</span><span class="p">)</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">volume</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">to_volmesh</span><span class="p">()</span>
 </span></code></pre></div>
 <p>The <a href="../examples/layered_solid.py">layered solid example</a> passes layer counts to the
 native Gmsh extrusion API in <code>MeshingSession</code>. A recombined sweep of triangles
@@ -1480,17 +1579,17 @@ give the outward-oriented triangle or quad of each owning linear volume cell.</p
 around CAD features, and sizes on named constraints. For example, pass the
 following settings to <code>mesh_volume()</code> or <code>session.mesh_volume()</code> after naming
 a bearing patch <code>bearing</code>.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshSizing</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">sizing</span> <span class="o">=</span> <span class="n">MeshSizing</span><span class="p">(</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">background_size</span><span class="o">=</span><span class="mf">0.75</span><span class="p">,</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">minimum_size</span><span class="o">=</span><span class="mf">0.12</span><span class="p">,</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">crease_angle</span><span class="o">=</span><span class="mf">30.0</span><span class="p">,</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">crease_size</span><span class="o">=</span><span class="mf">0.28</span><span class="p">,</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">elements_per_circle</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">local_sizes</span><span class="o">=</span><span class="p">{</span><span class="s2">"bearing"</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">},</span>
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>    <span class="n">transition_distance</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span>
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshSizing</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">sizing</span> <span class="o">=</span> <span class="n">MeshSizing</span><span class="p">(</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">background_size</span><span class="o">=</span><span class="mf">0.75</span><span class="p">,</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">minimum_size</span><span class="o">=</span><span class="mf">0.12</span><span class="p">,</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>    <span class="n">crease_angle</span><span class="o">=</span><span class="mf">30.0</span><span class="p">,</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>    <span class="n">crease_size</span><span class="o">=</span><span class="mf">0.28</span><span class="p">,</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">elements_per_circle</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>    <span class="n">local_sizes</span><span class="o">=</span><span class="p">{</span><span class="s2">"bearing"</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">},</span>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>    <span class="n">transition_distance</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>Crease detection samples the normal angle between CAD faces that share an
 edge. Curvature sizing uses the target number of elements per full turn.
@@ -1510,21 +1609,21 @@ dimension. The report groups minimum Jacobian determinants and shape scores
 by element block, in the same row order as the block's Gmsh element tags.
 Invalid elements raise <code>MeshQualityError</code>. An optional <code>minimum_quality</code>
 between zero and one also rejects elements below that shape score.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshQualityError</span><span class="p">,</span> <span class="n">mesh_volume</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">try</span><span class="p">:</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="s2">"block.step"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span> <span class="n">minimum_quality</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="k">except</span> <span class="n">MeshQualityError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="k">for</span> <span class="n">measurements</span> <span class="ow">in</span> <span class="n">error</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>        <span class="n">block</span> <span class="o">=</span> <span class="n">error</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">[</span><span class="n">measurements</span><span class="o">.</span><span class="n">block_index</span><span class="p">]</span>
-</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">measurements</span><span class="o">.</span><span class="n">invalid_tags</span><span class="p">,</span> <span class="n">measurements</span><span class="o">.</span><span class="n">below_threshold_tags</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshQualityError</span><span class="p">,</span> <span class="n">mesh_volume</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="k">try</span><span class="p">:</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    <span class="n">result</span> <span class="o">=</span> <span class="n">mesh_volume</span><span class="p">(</span><span class="s2">"block.step"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span> <span class="n">minimum_quality</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="k">except</span> <span class="n">MeshQualityError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="k">for</span> <span class="n">measurements</span> <span class="ow">in</span> <span class="n">error</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>        <span class="n">block</span> <span class="o">=</span> <span class="n">error</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">[</span><span class="n">measurements</span><span class="o">.</span><span class="n">block_index</span><span class="p">]</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">measurements</span><span class="o">.</span><span class="n">invalid_tags</span><span class="p">,</span> <span class="n">measurements</span><span class="o">.</span><span class="n">below_threshold_tags</span><span class="p">)</span>
 </span></code></pre></div>
 <p>The report concerns element geometry. Assess the accuracy of an FE result
 with a mesh convergence study for the response of interest.</p>
 <h2 id="access-the-native-gmsh-model">Access the native Gmsh model<a class="headerlink" href="#access-the-native-gmsh-model" title="Permanent link">¤</a></h2>
-<p>Use <code>MeshingSession</code> when you need to build geometry, establish physical
-groups, or configure meshing with native Gmsh calls. The high-level
-<code>mesh_surface()</code> and <code>mesh_volume()</code> functions manage a session internally.</p>
+<p>Use <code>session.model</code> for advanced Gmsh operations such as setting up a manual
+transfinite mesh or controlling the layers of a sweep. The <code>mesh_surface()</code>
+and <code>mesh_volume()</code> functions manage a session internally.</p>
 <h3 id="why-a-context-manager">Why a context manager?<a class="headerlink" href="#why-a-context-manager" title="Permanent link">¤</a></h3>
 <p>Gmsh's Python API uses one runtime per process. Native calls share the current
 model and process-wide options. Geometry creation, constraint imprinting,
@@ -1542,19 +1641,18 @@ in separate processes.</p>
 measurements, so you can pass it to an FE backend or a Viewer after Gmsh has
 closed.</p>
 <h3 id="build-a-model-and-read-its-named-sets">Build a model and read its named sets<a class="headerlink" href="#build-a-model-and-read-its-named-sets" title="Permanent link">¤</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshingSession</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="k">with</span> <span class="n">MeshingSession</span><span class="p">(</span><span class="s2">"plate"</span><span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">:</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">model</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">model</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">plate</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">occ</span><span class="o">.</span><span class="n">add_rectangle</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>    <span class="n">model</span><span class="o">.</span><span class="n">occ</span><span class="o">.</span><span class="n">synchronize</span><span class="p">()</span>
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>    <span class="n">model</span><span class="o">.</span><span class="n">add_physical_group</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="p">[</span><span class="n">plate</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"plate"</span><span class="p">)</span>
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">result</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">mesh_surface</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
-</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>
-</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="n">plate_set</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">sets</span><span class="p">[</span><span class="s2">"plate"</span><span class="p">]</span>
-</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="n">plate_points</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">plate_set</span><span class="o">.</span><span class="n">nodes</span><span class="p">]</span>
-</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="k">for</span> <span class="n">block_index</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">plate_set</span><span class="o">.</span><span class="n">elements</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>    <span class="n">plate_elements</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">[</span><span class="n">block_index</span><span class="p">]</span><span class="o">.</span><span class="n">connectivity</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Polygon</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_gmsh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshingSession</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="n">plate</span> <span class="o">=</span> <span class="n">Polygon</span><span class="o">.</span><span class="n">from_rectangle</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="k">with</span> <span class="n">MeshingSession</span><span class="p">(</span><span class="s2">"plate"</span><span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">:</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>    <span class="n">session</span><span class="o">.</span><span class="n">imprint</span><span class="p">(</span><span class="n">plate</span><span class="p">,</span> <span class="p">{</span><span class="s2">"plate"</span><span class="p">:</span> <span class="n">plate</span><span class="p">})</span>
+</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>    <span class="n">result</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">mesh_surface</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>
+</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="n">plate_set</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">sets</span><span class="p">[</span><span class="s2">"plate"</span><span class="p">]</span>
+</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="n">plate_points</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">vertices</span><span class="p">()[</span><span class="n">plate_set</span><span class="o">.</span><span class="n">nodes</span><span class="p">]</span>
+</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="k">for</span> <span class="n">block_index</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">plate_set</span><span class="o">.</span><span class="n">elements</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>    <span class="n">plate_elements</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">element_blocks</span><span class="p">[</span><span class="n">block_index</span><span class="p">]</span><span class="o">.</span><span class="n">connectivity</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span>
 </span></code></pre></div>
 <p>Use unique names across all physical groups you want in the result. Each
 set indexes its own elements and nodes in the shared result. Element order

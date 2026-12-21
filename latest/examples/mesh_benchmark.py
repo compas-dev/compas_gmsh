@@ -25,6 +25,10 @@ from compas_gmsh import MeshQualityError
 from compas_gmsh import MeshResult
 from compas_gmsh import MeshSizing
 
+# ----------------------------------------------------------------------------
+# Setup
+# ----------------------------------------------------------------------------
+
 Case = Literal["plate", "cylinder", "hex"]
 Variant = Literal["frontal", "delaunay", "subdivision", "uniform", "local", "local-optimized", "transfinite"]
 CASES: dict[Case, tuple[Variant, ...]] = {
@@ -42,18 +46,17 @@ BEARING = Polygon.from_rectangle([-0.5, -0.5, 2], 1, 1)
 BOX = Box(1.0, frame=Frame([0.5, 0.5, 0.5]))
 
 
+# ----------------------------------------------------------------------------
+# Meshing and timing helpers
+# ----------------------------------------------------------------------------
+
+
 def _plate(session: MeshingSession, variant: Variant, dense: bool) -> MeshResult:
     model = session.model
     outline = session.add_polygon(PLATE)
     opening = session.add_polygon(OPENING)
     domains, _ = model.occ.cut([(2, outline)], [(2, opening)])
-    pressure = session.add_polygon(PRESSURE)
-    a, b = LINE_SUPPORT.start, LINE_SUPPORT.end
-    start = model.occ.add_point(a.x, a.y, a.z)
-    end = model.occ.add_point(b.x, b.y, b.z)
-    line = model.occ.add_line(start, end)
-    point = model.occ.add_point(POINT_LOAD.x, POINT_LOAD.y, POINT_LOAD.z)
-    session.imprint(domains, {"pressure": [(2, pressure)], "line_support": [(1, line)], "point_load": [(0, point)]})
+    session.imprint(domains, {"pressure": PRESSURE, "line_support": LINE_SUPPORT, "point_load": POINT_LOAD})
     size = 0.031 if dense else 0.22
     gmsh.option.set_number("Mesh.Algorithm", 5 if variant == "delaunay" else 6)
     if variant == "subdivision":
@@ -62,11 +65,7 @@ def _plate(session: MeshingSession, variant: Variant, dense: bool) -> MeshResult
 
 
 def _cylinder(session: MeshingSession, variant: Variant, dense: bool) -> MeshResult:
-    start = CYLINDER.start
-    axis = CYLINDER.end - start
-    volume = session.model.occ.add_cylinder(start.x, start.y, start.z, axis.x, axis.y, axis.z, CYLINDER.radius)
-    bearing = session.add_polygon(BEARING)
-    session.imprint([(3, volume)], {"bearing": [(2, bearing)]})
+    session.imprint(CYLINDER, {"bearing": BEARING})
     gmsh.option.set_number("Mesh.Algorithm3D", 11)
     size = 0.10 if dense else 0.40
     if variant == "uniform":
@@ -87,8 +86,7 @@ def _cylinder(session: MeshingSession, variant: Variant, dense: bool) -> MeshRes
 
 def _hex(session: MeshingSession, _variant: Variant, dense: bool) -> MeshResult:
     model = session.model
-    x, y, z = BOX.corner(0)
-    volume = model.occ.add_box(x, y, z, BOX.xsize, BOX.ysize, BOX.zsize)
+    ((_, volume),) = session.add(BOX)
     model.occ.synchronize()
     divisions = 100 if dense else 20
     for _, curve in model.get_entities(1):
@@ -118,19 +116,30 @@ def _mesh_case(case: Case, variant: Variant, dense: bool, threads: int) -> MeshR
         return mesher(session, variant, dense)
 
 
+# ----------------------------------------------------------------------------
+# Constraint checks
+# ----------------------------------------------------------------------------
+
+
 def _check_plate_constraints(result: MeshResult) -> None:
+    nodes = result.vertices()
     (load_node,) = result.sets["point_load"].nodes
-    assert np.allclose(result.nodes[load_node], list(POINT_LOAD))
+    assert np.allclose(nodes[load_node], list(POINT_LOAD))
     line_length = 0.0
     for block, rows in result.sets["line_support"].elements.items():
-        points = result.nodes[result.element_blocks[block].connectivity[rows]]
+        points = nodes[result.element_blocks[block].connectivity[rows]]
         line_length += float(np.linalg.norm(points[:, 1] - points[:, 0], axis=1).sum())
     pressure_area = 0.0
     for block, rows in result.sets["pressure"].elements.items():
-        points = result.nodes[result.element_blocks[block].connectivity[rows]]
+        points = nodes[result.element_blocks[block].connectivity[rows]]
         x, y = points[:, :, 0], points[:, :, 1]
         pressure_area += float(np.abs((x * np.roll(y, -1, axis=1) - y * np.roll(x, -1, axis=1)).sum(axis=1)).sum() / 2)
     assert np.isclose(line_length, LINE_SUPPORT.length) and np.isclose(pressure_area, PRESSURE.area)
+
+
+# ----------------------------------------------------------------------------
+# Processing and checks
+# ----------------------------------------------------------------------------
 
 
 def _trial(case: Case, variant: Variant, dense: bool, threads: int) -> dict[str, float]:
@@ -161,13 +170,18 @@ def _trial(case: Case, variant: Variant, dense: bool, threads: int) -> dict[str,
         "invalid": invalid,
     }
     if case == "cylinder":
-        sides = result.facet_sides("bearing")
-        points = result.nodes[np.asarray([side.nodes for side in sides])]
+        sides = result.face_owners("bearing")
+        points = result.vertices()[np.asarray([side.nodes for side in sides])]
         edges = np.linalg.norm(points - np.roll(points, -1, axis=1), axis=2)
         area = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1).sum() / 2
         assert np.isclose(area, 1.0)
         measurements["bearing_edge_median"] = float(np.median(edges))
     return measurements
+
+
+# ----------------------------------------------------------------------------
+# Run trials and report results
+# ----------------------------------------------------------------------------
 
 
 def _main() -> None:
