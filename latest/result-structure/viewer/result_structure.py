@@ -66,7 +66,6 @@ if options.view == "surface":
     }
     sizing = MeshSizing(background_size=3, minimum_size=3, elements_per_circle=0)
     result = mesh_surface(Polygon(corners), family="triangle", sizing=sizing, constraints=constraints)
-    mesh = result.to_mesh()
 
     # The named patch selects one row of the triangular block.
     ((block_index, rows),) = result.sets["pressure"].elements.items()
@@ -74,43 +73,58 @@ if options.view == "surface":
     (triangles,) = result.blocks(2)
     assert result.element_blocks[block_index] is triangles
     assert len(result.vertices()) == 4 and len(triangles.connectivity) == 2
+
+    # Prepare display geometry
+
+    mesh = result.to_mesh()
     assert list(mesh.faces_where(sets="pressure")) == [pressure_row]
 
-    scene = Scene("Surface result structure")
+    node_markers = []
+    for index, (x, y, z) in enumerate(result.vertices()):
+        marker = Point(x, y, z + 0.01)
+        anchor = (x + (0.12 if x == 0 else -0.12), y + (0.15 if y == 0 else -0.15))
+        node_markers.append((index, marker, anchor))
+    row_centers = result.vertices()[triangles.connectivity].mean(axis=1)
+    indices = triangles.connectivity[pressure_row].tolist()
+
+    colors = ColorDict(default=GREY)
+    for face in mesh.faces_where(sets="pressure"):
+        colors[face] = AMBER
+    supports = [mesh.edge_line(edge) for edge in mesh.edges_where(sets="support")]
+
     spacing = 2.45
+    load_markers = [mesh.vertex_point(node) + [2 * spacing, 0, 0.02] for node in mesh.vertices_where(sets="load")]
+
+    # Assemble the scene
+
+    scene = Scene("Surface result structure")
     for column, title in enumerate(("Shared node table", "Element blocks", "Named sets on Mesh")):
         add_label(scene, title, spacing * column + 0.9, 1.58, height=0.15)
 
     # All connectivity points into this table.
     scene.add(mesh, name="Node coordinates", show_vertices=False, facecolor=GREY, edgecolor=EDGE, edgewidth=1.5)
-    for index, (x, y, z) in enumerate(result.vertices()):
-        scene.add(Point(x, y, z + 0.01), name=f"Node {index}", color=INK, pointsize=10)
-        add_label(scene, str(index), x + (0.12 if x == 0 else -0.12), y + (0.15 if y == 0 else -0.15), height=0.12)
+    for index, marker, (x, y) in node_markers:
+        scene.add(marker, name=f"Node {index}", color=INK, pointsize=10)
+        add_label(scene, str(index), x, y, height=0.12)
     add_label(scene, "vertices()[i] gives XYZ", 0.9, -0.23, color=MUTED)
     add_label(scene, "node_tags[i] gives the Gmsh tag", 0.9, -0.41, color=MUTED)
 
     # The example has a single surface block with two rows.
     transform = Translation.from_vector([spacing, 0, 0])
     scene.add(mesh, name="Triangle block", transformation=transform, show_vertices=False, facecolor=BLUE, edgecolor=EDGE, edgewidth=1.5)
-    for row, connectivity in enumerate(triangles.connectivity):
-        x, y, _ = result.vertices()[connectivity].mean(axis=0)
+    for row, (x, y, _) in enumerate(row_centers):
         add_label(scene, f"row {row}", spacing + x, y)
-    indices = triangles.connectivity[pressure_row].tolist()
     add_label(scene, f"blocks(2) selects block {block_index}", spacing + 0.9, -0.23, color=MUTED)
     add_label(scene, f"row {pressure_row} uses nodes {indices}", spacing + 0.9, -0.41, color=MUTED)
 
     # COMPAS queries select the exported vertices, edges, and faces by name.
     transform = Translation.from_vector([2 * spacing, 0, 0])
-    colors = ColorDict(default=GREY)
-    for face in mesh.faces_where(sets="pressure"):
-        colors[face] = AMBER
     scene.add(mesh, name="Pressure faces", transformation=transform, show_vertices=False, facecolor=colors, edgecolor=EDGE, edgewidth=1.5)
     overlay = Translation.from_vector([2 * spacing, 0, 0.01])
-    for edge in mesh.edges_where(sets="support"):
-        scene.add(mesh.edge_line(edge), name="Support edge", transformation=overlay, color=TEAL, linewidth=4)
-    for node in mesh.vertices_where(sets="load"):
-        point = mesh.vertex_point(node) + [2 * spacing, 0, 0.02]
-        scene.add(point, name="Load vertex", color=PINK, pointsize=13)
+    for support in supports:
+        scene.add(support, name="Support edge", transformation=overlay, color=TEAL, linewidth=4)
+    for marker in load_markers:
+        scene.add(marker, name="Load vertex", color=PINK, pointsize=13)
     add_label(scene, "load", 2 * spacing + 0.21, 1.04, color=PINK)
     add_label(scene, "support", 2 * spacing + 0.28, 0.47, color=TEAL)
     add_label(scene, "pressure", 2 * spacing + 1.21, 0.4, color=OCHRE)
@@ -129,17 +143,41 @@ else:
     with MeshingSession() as session:
         _ = session.imprint([left, right], {"interface": interface})
         result = session.mesh_volume(sizing=sizing, family="hex", method="transfinite")
-    volume = result.to_volmesh()
 
-    (face,) = volume.faces_where(sets="interface")
     owners = result.face_owners("interface")
-    assert len(owners) == volume.number_of_cells() == 2
+    assert len(owners) == 2
     assert owners[0].facet == owners[1].facet
     assert set(owners[0].nodes) == set(owners[1].nodes)
 
-    scene = Scene("Volume result structure")
+    # Prepare display geometry
+
+    volume = result.to_volmesh()
+    assert volume.number_of_cells() == 2
+    (face,) = volume.faces_where(sets="interface")
+    first = volume.halfface_cell(face)
+    opposite = volume.halfface_opposite_cell(face)
+
     rotation = Rotation.from_axis_and_angle([1, 0, 0], radians(49)) * Rotation.from_axis_and_angle([0, 0, 1], radians(-34))
     center = 3.18
+
+    # Separate the cells and prepare each FacetOwner's outward normal arrow.
+    owner_displays = []
+    for owner in owners:
+        _, row = owner.cell
+        centroid = volume.cell_centroid(row)
+        label_x = center + (-0.85 if centroid.x < 0 else 0.85)
+        projected = centroid.transformed(rotation)
+        transform = Translation.from_vector([label_x - projected.x, -projected.y, -projected.z]) * rotation
+        polygon = Polygon(result.vertices()[list(owner.nodes)].tolist())
+        edges = volume.cell_edges(row)
+        start = polygon.centroid
+        end = start + polygon.normal * 0.32
+        arrow = ArrowAnnotation(start.transformed(transform), end.transformed(transform))
+        owner_displays.append((owner, polygon, edges, transform, arrow, label_x))
+
+    # Assemble the scene
+
+    scene = Scene("Volume result structure")
 
     # The joined cells have one geometric face in the interface set.
     scene.add(
@@ -155,33 +193,23 @@ else:
     )
     add_label(scene, "One shared face", 0, 1.27, height=0.15)
     add_label(scene, f"faces_where returns face key {face}", 0, -1.15, color=MUTED)
-    first = volume.halfface_cell(face)
-    opposite = volume.halfface_opposite_cell(face)
     add_label(scene, f"Adjacent VolMesh cells {first} and {opposite}", 0, -1.33, color=MUTED)
 
-    # Separate the cells for display and draw each FacetOwner's outward normal.
     add_label(scene, "Two outward owners", center, 1.27, height=0.15)
-    for owner in owners:
+    for owner, polygon, edges, transform, arrow, label_x in owner_displays:
         block, row = owner.cell
-        centroid = volume.cell_centroid(row)
-        label_x = center + (-0.85 if centroid.x < 0 else 0.85)
-        projected = centroid.transformed(rotation)
-        transform = Translation.from_vector([label_x - projected.x, -projected.y, -projected.z]) * rotation
-        polygon = Polygon(result.vertices()[list(owner.nodes)].tolist())
         scene.add(
             volume,
             name=f"Owner block {block} row {row}",
             transformation=transform,
             show_cells=False,
             show_faces=False,
-            edgekeys=volume.cell_edges(row),
+            edgekeys=edges,
             edgecolor=EDGE,
             edgewidth=2,
         )
         scene.add(polygon, name=f"Owner {row} outward face", transformation=transform, color=AMBER, boundarywidth=1.5)
-        start = polygon.centroid
-        end = start + polygon.normal * 0.32
-        scene.add_annotation(ArrowAnnotation(start.transformed(transform), end.transformed(transform)), color=OCHRE)
+        scene.add_annotation(arrow, color=OCHRE)
         add_label(scene, f"cell = ({block}, {row})", label_x, -1.15, color=MUTED)
         add_label(scene, f"nodes = {owner.nodes}", label_x, -1.33, color=MUTED)
 

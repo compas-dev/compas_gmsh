@@ -39,15 +39,11 @@ with TemporaryDirectory(prefix="compas-gmsh-bearing-") as directory:
     result = mesh_volume(step, size=0.35, constraints={"bearing": footprint})
 
 # ----------------------------------------------------------------------------
-# Viewing
+# Prepare display geometry
 # ----------------------------------------------------------------------------
 
-scene = Scene("Bearing on a STEP solid")
 x = result.vertices()[:, 0]
 offset = 1.3 * float(x.max() - x.min())
-source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
-scene.add(box, parent=source, name="Unmeshed solid", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5)
-scene.add(footprint, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundarywidth=2.5)
 
 volume = result.to_volmesh()
 bearing_faces = list(volume.faces_where(sets="bearing"))
@@ -57,6 +53,19 @@ boundary_edges = [edge for face in boundary for edge in volume.halfface_halfedge
 face_colors = ColorDict(default="CBD5E1")
 for face in bearing_faces:
     face_colors[face] = "F3AC59"
+
+bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
+owners = sorted(cell for cell in bearing_cells if cell is not None)
+owner_edges = [edge for cell in owners for edge in volume.cell_edges(cell)]
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
+
+scene = Scene("Bearing on a STEP solid")
+source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
+scene.add(box, parent=source, name="Unmeshed solid", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5)
+scene.add(footprint, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundarywidth=2.5)
 
 scene.add(
     volume,
@@ -70,9 +79,6 @@ scene.add(
     edgewidth=1,
 )
 
-bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
-owners = sorted(cell for cell in bearing_cells if cell is not None)
-owner_edges = [edge for cell in owners for edge in volume.cell_edges(cell)]
 scene.add(
     volume,
     name="Cells owning the bearing facets",

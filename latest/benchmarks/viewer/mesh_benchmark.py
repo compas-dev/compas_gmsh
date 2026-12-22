@@ -105,75 +105,6 @@ def _mesh_case(case: Case, variant: Variant) -> MeshResult:
 
 
 # ----------------------------------------------------------------------------
-# Viewing helpers
-# ----------------------------------------------------------------------------
-
-
-def add_constrained_plate(scene: Scene, result: MeshResult, name: str) -> None:
-    """Show the surface and its pressure, line support, and point load sets."""
-    mesh = result.to_mesh()
-    face_colors = ColorDict(default="CBD5E1")
-    for face in mesh.faces_where(sets="pressure"):
-        face_colors[face] = "F3AC59"
-
-    edge_colors = ColorDict(default="627082")
-    for u, v in mesh.edges_where(sets="line_support"):
-        edge_colors[u, v] = "165CC7"
-        edge_colors[v, u] = "165CC7"
-
-    (load_node,) = mesh.vertices_where(sets="point_load")
-    x, y, z = mesh.vertex_coordinates(load_node)
-    scene.add(mesh, name=name, facecolor=face_colors, edgecolor=edge_colors, edgewidth=0.8, show_edges=True, show_vertices=False)
-    scene.add(Point(x, y, z), name="Point load", color="C82F51", pointsize=12)
-
-
-def add_bearing_volume(scene: Scene, result: MeshResult) -> None:
-    """Show the bearing facets and their owning cells beside the cylinder."""
-    x = result.vertices()[:, 0]
-    offset = 1.3 * float(x.max() - x.min())
-    source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
-    scene.add(CYLINDER, parent=source, name="Unmeshed solid", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5, uresolution=64)
-    scene.add(BEARING, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundarywidth=2.5)
-
-    volume = result.to_volmesh()
-    bearing_faces = list(volume.faces_where(sets="bearing"))
-
-    boundary = volume.halffaces_on_boundaries()
-    boundary_edges = [edge for face in boundary for edge in volume.halfface_halfedges(face)]
-    face_colors = ColorDict(default="CBD5E1")
-    for face in bearing_faces:
-        face_colors[face] = "F3AC59"
-
-    scene.add(
-        volume,
-        name="Solid with bearing facets",
-        facekeys=boundary,
-        edgekeys=boundary_edges,
-        show_faces=True,
-        show_cells=False,
-        facecolor=face_colors,
-        edgecolor="627082",
-        edgewidth=1,
-    )
-
-    bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
-    owners = sorted(cell for cell in bearing_cells if cell is not None)
-    owner_edges = [edge for cell in owners for edge in volume.cell_edges(cell)]
-    scene.add(
-        volume,
-        name="Cells owning the bearing facets",
-        transformation=Translation.from_vector([offset, 0, 0]),
-        cellkeys=owners,
-        edgekeys=owner_edges,
-        show_faces=False,
-        show_cells=True,
-        color="E8AB72",
-        edgecolor="65452B",
-        edgewidth=1,
-    )
-
-
-# ----------------------------------------------------------------------------
 # Choose a benchmark case
 # ----------------------------------------------------------------------------
 
@@ -193,31 +124,6 @@ if variant not in CASES[args.case]:
 result = _mesh_case(args.case, variant)
 
 # ----------------------------------------------------------------------------
-# Prepare the scene
-# ----------------------------------------------------------------------------
-
-scene = Scene(f"Mesh benchmark · {args.case} · {variant}")
-if args.case == "cylinder":
-    add_bearing_volume(scene, result)
-else:
-    x = result.vertices()[:, 0]
-    offset = 1.3 * float(x.max() - x.min())
-    source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
-    if args.case == "plate":
-        scene.add(PLATE, parent=source, name="Plate outline", color="83BDB8", show_fill=False, boundarywidth=2)
-        scene.add(OPENING, parent=source, name="Opening", color="83BDB8", show_fill=False, boundarywidth=2)
-        scene.add(PRESSURE, parent=source, name="Pressure footprint", color="F3AC59")
-        scene.add(LINE_SUPPORT, parent=source, name="Line support", color="165CC7", linewidth=2.5)
-        scene.add(POINT_LOAD, parent=source, name="Point load", color="C82F51", pointsize=12)
-        add_constrained_plate(scene, result, variant)
-    else:
-        scene.add(BOX, parent=source, name="Source box", color="83BDB8", show_edges=True)
-        # This single block has no embedded surfaces or interior interfaces.
-        faces = [face for block in result.blocks(2) for face in block.connectivity.tolist()]
-        boundary = PolygonalSurface(result.vertices().tolist(), faces)
-        scene.add(boundary, name="Structured hex boundary", color="60A8BE", edgecolor="284D59", show_edges=True)
-
-# ----------------------------------------------------------------------------
 # Results
 # ----------------------------------------------------------------------------
 
@@ -226,8 +132,85 @@ if result.quality is not None:
     print(f"Minimum shape score {min(float(block.shape.min()) for block in result.quality.blocks):.3f}")
 
 # ----------------------------------------------------------------------------
+# Prepare display geometry
+# ----------------------------------------------------------------------------
+
+x = result.vertices()[:, 0]
+offset = 1.3 * float(x.max() - x.min())
+
+if args.case == "plate":
+    mesh = result.to_mesh()
+    face_colors = ColorDict(default="CBD5E1")
+    for face in mesh.faces_where(sets="pressure"):
+        face_colors[face] = "F3AC59"
+
+    edge_colors = ColorDict(default="627082")
+    for u, v in mesh.edges_where(sets="line_support"):
+        edge_colors[u, v] = "165CC7"
+        edge_colors[v, u] = "165CC7"
+
+    (load_node,) = mesh.vertices_where(sets="point_load")
+    load_marker = mesh.vertex_point(load_node)
+elif args.case == "cylinder":
+    volume = result.to_volmesh()
+    bearing_faces = list(volume.faces_where(sets="bearing"))
+    boundary_faces = volume.halffaces_on_boundaries()
+    boundary_edges = [edge for face in boundary_faces for edge in volume.halfface_halfedges(face)]
+    face_colors = ColorDict(default="CBD5E1")
+    for face in bearing_faces:
+        face_colors[face] = "F3AC59"
+
+    bearing_cells = {volume.halfface_cell(face) for face in bearing_faces}
+    owners = sorted(cell for cell in bearing_cells if cell is not None)
+    owner_edges = [edge for cell in owners for edge in volume.cell_edges(cell)]
+else:
+    # This single block has no embedded surfaces or interior interfaces.
+    faces = [face for block in result.blocks(2) for face in block.connectivity.tolist()]
+    boundary = PolygonalSurface(result.vertices().tolist(), faces)
+
+# ----------------------------------------------------------------------------
 # Viewing
 # ----------------------------------------------------------------------------
+
+scene = Scene(f"Mesh benchmark · {args.case} · {variant}")
+source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
+if args.case == "plate":
+    scene.add(PLATE, parent=source, name="Plate outline", color="83BDB8", show_fill=False, boundarywidth=2)
+    scene.add(OPENING, parent=source, name="Opening", color="83BDB8", show_fill=False, boundarywidth=2)
+    scene.add(PRESSURE, parent=source, name="Pressure footprint", color="F3AC59")
+    scene.add(LINE_SUPPORT, parent=source, name="Line support", color="165CC7", linewidth=2.5)
+    scene.add(POINT_LOAD, parent=source, name="Point load", color="C82F51", pointsize=12)
+    scene.add(mesh, name=variant, facecolor=face_colors, edgecolor=edge_colors, edgewidth=0.8, show_edges=True, show_vertices=False)
+    scene.add(load_marker, name="Point load", color="C82F51", pointsize=12)
+elif args.case == "cylinder":
+    scene.add(CYLINDER, parent=source, name="Unmeshed solid", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5, uresolution=64)
+    scene.add(BEARING, parent=source, name="Bearing footprint", color="F3AC59", show_fill=False, boundarywidth=2.5)
+    scene.add(
+        volume,
+        name="Solid with bearing facets",
+        facekeys=boundary_faces,
+        edgekeys=boundary_edges,
+        show_faces=True,
+        show_cells=False,
+        facecolor=face_colors,
+        edgecolor="627082",
+        edgewidth=1,
+    )
+    scene.add(
+        volume,
+        name="Cells owning the bearing facets",
+        transformation=Translation.from_vector([offset, 0, 0]),
+        cellkeys=owners,
+        edgekeys=owner_edges,
+        show_faces=False,
+        show_cells=True,
+        color="E8AB72",
+        edgecolor="65452B",
+        edgewidth=1,
+    )
+else:
+    scene.add(BOX, parent=source, name="Source box", color="83BDB8", show_edges=True)
+    scene.add(boundary, name="Structured hex boundary", color="60A8BE", edgecolor="284D59", show_edges=True)
 
 viewer = Viewer(SceneDocument(scene), config=ViewerConfig(viewport=ViewportConfig(show_grid=False)))
 if args.case == "plate":
