@@ -1,23 +1,23 @@
 """Inspect the imprinted load and support sets of a cylindrical shell."""
 
 from argparse import ArgumentParser
+from math import cos
 from math import pi
+from math import sin
 
 from compas_desktop import SceneDocument
 from compas_desktop import Viewer
 from compas_desktop import ViewerConfig
 from compas_desktop import ViewportConfig
-from compas_occ.brep import OCCBrep
-from compas_occ.brep import OCCBrepEdge
 
 from compas.colors import ColorDict
 from compas.geometry import Arc
 from compas.geometry import Brep
-from compas.geometry import Circle
+from compas.geometry import Cylinder
 from compas.geometry import Frame
+from compas.geometry import Plane
 from compas.geometry import Point
 from compas.geometry import Translation
-from compas.geometry import Vector
 from compas.scene import Scene
 from compas_gmsh import MeshingSession
 
@@ -26,12 +26,10 @@ from compas_gmsh import MeshingSession
 # ----------------------------------------------------------------------------
 
 
-def extrude_arc(profile: Arc, height: float) -> Brep:
-    """Build an exact trimmed cylindrical face from the original arc."""
-    circle = Circle(profile.radius, frame=profile.frame)
-    edge = OCCBrepEdge.from_circle(circle, params=(profile.start_angle, profile.end_angle))
-    face = OCCBrep.from_extrusion(edge, Vector(0, 0, height), cap_ends=False)
-    return Brep.from_native(face.native_brep)
+def cylindrical_face(solid: Brep) -> Brep:
+    """Extract the trimmed cylindrical face as a surface BRep."""
+    (face,) = [face for face in solid.faces if face.is_cylinder]
+    return Brep.from_native(face.native_face)
 
 
 # ----------------------------------------------------------------------------
@@ -43,12 +41,14 @@ parser.add_argument("--family", choices=("triangle", "quad", "mixed"), default="
 options = parser.parse_args()
 
 radius, height = 1.0, 2.0
-shell_profile = Arc(radius, 0, pi)
-pressure_profile = Arc(radius, 0, pi / 3)
+cylinder = Brep.from_cylinder(Cylinder(radius, height, frame=Frame([0, 0, height / 2])))
+shell_sector = cylinder.trimmed(Plane([0, 0, 0], [0, -1, 0]))
+pressure_angle = pi / 3
+pressure_sector = shell_sector.trimmed(Plane([0, 0, 0], [-sin(pressure_angle), cos(pressure_angle), 0]))
+shell_brep = cylindrical_face(shell_sector)
+pressure_brep = cylindrical_face(pressure_sector)
 line_support = Arc(radius, 0.1, 2.9, frame=Frame([0, 0, height / 2]))
 point_load = Point(0, radius, height / 2)
-shell_brep = extrude_arc(shell_profile, height)
-pressure_brep = extrude_arc(pressure_profile, height)
 
 # ----------------------------------------------------------------------------
 # Processing

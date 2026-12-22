@@ -49,8 +49,8 @@ creates its own geometry and mesh and opens the Viewer.
 Use a Python environment with `compas_gmsh`, `compas_desktop`, and the COMPAS
 version required by your Desktop installation. The examples use the current
 COMPAS Scene settings, including `facecolor`, `edgewidth`, and `pointsize`.
-The curved shell Viewer and
-both BRep import scripts also require `compas_occ` with its Open CASCADE bindings.
+The curved shell Viewer and both BRep import scripts also require a COMPAS
+BRep backend such as `compas_occt` or `compas_occ`.
 The headless commands on the example pages use the
 [project environment](../installation.md#development) from the repository root.
 
