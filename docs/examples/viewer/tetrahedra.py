@@ -33,7 +33,7 @@ with MeshingSession("box") as session:
     result = session.mesh_volume(size=0.25, family=options.family, method="transfinite" if options.family == "hex" else None)
 
 # ----------------------------------------------------------------------------
-# Viewing
+# Prepare display geometry
 # ----------------------------------------------------------------------------
 
 volume = result.to_volmesh()
@@ -44,8 +44,13 @@ half_cells = [cell for cell in volume.cells() if volume.cell_centroid(cell).x < 
 half_edges = [edge for cell in half_cells for edge in volume.cell_edges(cell)]
 
 (cells,) = result.blocks(3)
-scene = Scene(f"Solid mesh · {cells.name}")
 offset = 1.3 * float(x.max() - x.min())
+
+# ----------------------------------------------------------------------------
+# Viewing
+# ----------------------------------------------------------------------------
+
+scene = Scene(f"Solid mesh · {cells.name}")
 source = scene.add_group("Source geometry", transformation=Translation.from_vector([-offset, 0, 0]))
 scene.add(box, parent=source, name="Unmeshed box", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5)
 scene.add(volume, name="Full solid", color="60A8BE", edgecolor="284D59", edgewidth=1)

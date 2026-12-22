@@ -23,7 +23,9 @@ uv run --locked python docs/examples/curved_shell.py --family quad
 
 ## COMPAS Desktop script
 
-Run the Viewer with `compas_occ` installed to display the original BReps.
+The Desktop script trims a cylinder through `compas.geometry.Brep` and uses
+the curved face for meshing and display. Run it with a COMPAS BRep backend
+such as `compas_occt` or `compas_occ`.
 
 ```sh
 python curved_shell.py --family quad
