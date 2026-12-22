@@ -16,6 +16,7 @@ from shapely.geometry.polygon import orient
 
 from compas.colors import ColorDict
 from compas.datastructures import Mesh
+from compas.datastructures import VolMesh
 from compas.geometry import Box
 from compas.geometry import Frame
 from compas.geometry import Line
@@ -23,7 +24,6 @@ from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Rotation
 from compas.geometry import Translation
-from compas.scene import Group
 from compas.scene import Scene
 from compas.scene import TextAnnotation
 from compas.tolerance import TOL
@@ -97,12 +97,12 @@ def mesh_layers(box: Box, family: Literal["hex", "prism", "mixed"]) -> MeshResul
 
 
 # ----------------------------------------------------------------------------
-# Viewing helpers
+# Display geometry helpers
 # ----------------------------------------------------------------------------
 
 
-def add_constrained_plate(scene: Scene, result: MeshResult, name: str, *, parent: Group, triangle_color: str | None = None) -> None:
-    """Show the surface and its pressure, line support, and point load sets."""
+def prepare_constrained_plate(result: MeshResult, *, triangle_color: str | None = None) -> tuple[Mesh, ColorDict, ColorDict, Point]:
+    """Build the surface mesh, set colors, and point load marker."""
     mesh = result.to_mesh()
     face_colors = ColorDict(default="CBD5E1")
     if triangle_color is not None:
@@ -118,21 +118,14 @@ def add_constrained_plate(scene: Scene, result: MeshResult, name: str, *, parent
         edge_colors[v, u] = "165CC7"
 
     (load_node,) = mesh.vertices_where(sets="point_load")
-    x, y, z = mesh.vertex_coordinates(load_node)
-    scene.add(mesh, parent=parent, name=name, facecolor=face_colors, edgecolor=edge_colors, edgewidth=1.5, show_edges=True, show_vertices=False)
-    scene.add(Point(x, y, z), parent=parent, name="Point load", color="C82F51", pointsize=12)
+    return mesh, face_colors, edge_colors, mesh.vertex_point(load_node)
 
 
 CELL_COLORS = {4: "8BA8CB", 5: "7ABEB8", 6: "BAAAD7", 7: "F1A958"}
 
 
-def add_label(scene: Scene, title: str, anchor: tuple[float, float, float]) -> None:
-    """Center a label over a panel and scale it with the geometry."""
-    scene.add_annotation(TextAnnotation(title, anchor, height=0.19, height_mode="world", horizontal_alignment="center"), color=None)
-
-
-def add_volume_section(scene: Scene, result: MeshResult, name: str, parent: Group, midplane: float) -> None:
-    """Expose cell faces on the near side of a centroid-based half section."""
+def prepare_volume_section(result: MeshResult, midplane: float) -> tuple[VolMesh, list[int], list[tuple[int, int]], ColorDict]:
+    """Select the exposed faces and edges of a centroid-based half section."""
     volume = result.to_volmesh()
     kept = {cell for cell in volume.cells() if volume.cell_centroid(cell).y > midplane + TOL.absolute}
     cell_colors = [CELL_COLORS[block.element_type] for block in result.blocks(3) for _ in block.tags]
@@ -145,18 +138,7 @@ def add_volume_section(scene: Scene, result: MeshResult, name: str, parent: Grou
                 face_colors[face] = cell_colors[cell]
 
     edges = [edge for face in boundary for edge in volume.halfface_halfedges(face)]
-    scene.add(
-        volume,
-        parent=parent,
-        name=name,
-        facekeys=boundary,
-        edgekeys=edges,
-        show_faces=True,
-        show_cells=False,
-        facecolor=face_colors,
-        edgecolor="405267",
-        edgewidth=1.2,
-    )
+    return volume, boundary, edges, face_colors
 
 
 # ----------------------------------------------------------------------------
@@ -218,15 +200,38 @@ assert {block.element_type for block in surfaces["Triangles + quads"].blocks(2)}
 assert {block.element_type for block in solids["Hexahedra + pyramids + tetrahedra"].blocks(3)} == {4, 5, 7}
 
 # ----------------------------------------------------------------------------
+# Prepare display geometry
+# ----------------------------------------------------------------------------
+
+plate_displays = {}
+for label, result in surfaces.items():
+    triangle_color = "82C8E7" if label == "Triangles + quads" else None
+    plate_displays[label] = prepare_constrained_plate(result, triangle_color=triangle_color)
+
+volume_displays = {label: prepare_volume_section(result, box.frame.point.y) for label, result in solids.items()}
+
+hex_colors = ColorDict(default="83BDB8")
+for face in clipped_cells:
+    hex_colors[face] = "CBD5E1"
+
+plate_rotation = Rotation.from_axis_and_angle([1, 0, 0], pi / 2)
+plate_base, spacing = 2.1, 2.05
+hex_x = (1 + len(plate_displays)) * spacing
+
+# ----------------------------------------------------------------------------
 # Viewing
 # ----------------------------------------------------------------------------
+
+
+def add_label(scene: Scene, title: str, anchor: tuple[float, float, float]) -> None:
+    """Center a label over a panel and scale it with the geometry."""
+    scene.add_annotation(TextAnnotation(title, anchor, height=0.19, height_mode="world", horizontal_alignment="center"), color=None)
+
 
 scene = Scene("Meshing element families")
 surface_row = scene.add_group("Surface meshes")
 volume_row = scene.add_group("Volume meshes")
 
-plate_rotation = Rotation.from_axis_and_angle([1, 0, 0], pi / 2)
-plate_base, spacing = 2.1, 2.05
 source = scene.add_group("Source plate", parent=surface_row, transformation=Translation.from_vector([0, 0, plate_base]) * plate_rotation)
 scene.add(plate, parent=source, name="Plate boundary", color="83BDB8", show_fill=False, boundarywidth=2)
 scene.add(pressure, parent=source, name="Pressure footprint", color="F3AC59")
@@ -234,17 +239,13 @@ scene.add(line_support, parent=source, name="Line support", color="165CC7", line
 scene.add(point_load, parent=source, name="Point load", color="C82F51", pointsize=12)
 add_label(scene, "Source plate", (0.75, 0, 3.28))
 
-for column, (label, result) in enumerate(surfaces.items(), start=1):
+for column, (label, (mesh, face_colors, edge_colors, load_marker)) in enumerate(plate_displays.items(), start=1):
     x = column * spacing
     panel = scene.add_group(label, parent=surface_row, transformation=Translation.from_vector([x, 0, plate_base]) * plate_rotation)
-    triangle_color = "82C8E7" if label == "Triangles + quads" else None
-    add_constrained_plate(scene, result, label, parent=panel, triangle_color=triangle_color)
+    scene.add(mesh, parent=panel, name=label, facecolor=face_colors, edgecolor=edge_colors, edgewidth=1.5, show_edges=True, show_vertices=False)
+    scene.add(load_marker, parent=panel, name="Point load", color="C82F51", pointsize=12)
     add_label(scene, label, (x + 0.75, 0, 3.28))
 
-hex_x = (1 + len(surfaces)) * spacing
-hex_colors = ColorDict(default="83BDB8")
-for face in clipped_cells:
-    hex_colors[face] = "CBD5E1"
 scene.add(
     hexagons,
     parent=surface_row,
@@ -260,10 +261,21 @@ add_label(scene, "Hexagonal tiling", (hex_x + 0.75, 0, 3.28))
 
 scene.add(box, parent=volume_row, name="Source solid", color="83BDB8", show_edges=True, edgecolor="3B7772", edgewidth=1.5)
 add_label(scene, "Source solid", (0.75, 0.5, 1.42))
-for column, (label, result) in enumerate(solids.items(), start=1):
+for column, (label, (volume, boundary, edges, face_colors)) in enumerate(volume_displays.items(), start=1):
     x = column * spacing
     panel = scene.add_group(label, parent=volume_row, transformation=Translation.from_vector([x, 0, 0]))
-    add_volume_section(scene, result, label, panel, box.frame.point.y)
+    scene.add(
+        volume,
+        parent=panel,
+        name=label,
+        facekeys=boundary,
+        edgekeys=edges,
+        show_faces=True,
+        show_cells=False,
+        facecolor=face_colors,
+        edgecolor="405267",
+        edgewidth=1.2,
+    )
     add_label(scene, "Mixed · pyramids" if label == "Hexahedra + pyramids + tetrahedra" else label, (x + 0.75, 0.5, 1.42))
 
 config = ViewerConfig(window=WindowConfig(width=1450, height=720), viewport=ViewportConfig(show_grid=False))
